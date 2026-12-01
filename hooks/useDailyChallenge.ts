@@ -15,7 +15,12 @@ export type ChallengeStatus = {
   history: ChallengeListing[];
   progress: { xp: number; level: number; today_xp: number; xp_goal: number; streak: number; best_streak: number; week: { day: number; active: boolean; today: boolean }[] };
 };
-type Rank = { rank: number; alias: string; self: boolean; xp: number; level: number; best_streak: number };
+type Rank = { rank: number | null; alias: string; self: boolean; xp: number; level: number; best_streak: number };
+type Rankings = { streak: Rank[]; level: Rank[] };
+
+async function syncLearningXp(body: string, signal: AbortSignal) {
+  await apiRequest('/learning/xp', { method: 'POST', body, signal });
+}
 
 export const dailyStatusQuery = queryOptions({
   queryKey: ['daily-challenge'],
@@ -31,7 +36,20 @@ export const challengeReviewQuery = (id: number) => queryOptions({
 
 export const leaderboardQuery = queryOptions({
   queryKey: ['learning-leaderboard'],
-  queryFn: ({ signal }) => apiRequest<{ streak: Rank[]; level: Rank[] }>('/learning/leaderboard', { signal }),
+  queryFn: async ({ signal }) => {
+    const days = readLearningXpDays();
+    let xpSyncFailed = false;
+    if (Object.keys(days).length) {
+      try {
+        await syncLearningXp(JSON.stringify({ days }), signal);
+      } catch (error) {
+        if (signal.aborted) throw error;
+        xpSyncFailed = true;
+      }
+    }
+    const ranks = await apiRequest<Rankings>('/learning/leaderboard', { signal });
+    return { ...ranks, xpSyncFailed };
+  },
   staleTime: 15_000,
 });
 
@@ -59,7 +77,7 @@ export function useLearningXpSync(userId: number | undefined) {
       const body = JSON.stringify({ days });
       if (synced === body || Object.keys(days).length === 0) return;
       try {
-        await apiRequest('/learning/xp', { method: 'POST', body, signal: abort.signal });
+        await syncLearningXp(body, abort.signal);
         if (abort.signal.aborted) return;
         synced = body;
         void client.invalidateQueries({ queryKey: dailyStatusQuery.queryKey });

@@ -190,6 +190,8 @@
     "highest": "Highest level",
     "you": "You",
     "noRank": "Nobody has ranked yet.",
+    "unranked": "Unranked",
+    "xpSyncFailed": "XP from this device couldn’t sync. The leaderboard shows the last saved result.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
   },
@@ -260,6 +262,15 @@
     "modeText": "Text",
     "modeVoice": "Voice",
     "starting": "Opening…",
+    "preparing": {
+      "title": "Preparing your simulation",
+      "setup": "Applying your preferences…",
+      "patient": "Preparing the patient…",
+      "case": "Putting together the clinical case…",
+      "stillPreparing": "We’re still preparing the case. The conversation will open as soon as it’s ready.",
+      "opening": "The patient is ready. Opening the conversation…",
+      "estimated": "Estimated preparation progress"
+    },
     "title": "New case",
     "difficulty": "Difficulty",
     "easy": "Easy",

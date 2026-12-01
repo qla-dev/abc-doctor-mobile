@@ -190,6 +190,8 @@
     "highest": "Höchstes Level",
     "you": "Du",
     "noRank": "Die Rangliste ist noch leer.",
+    "unranked": "Ohne Platzierung",
+    "xpSyncFailed": "Die XP von diesem Gerät konnten nicht synchronisiert werden. Die Rangliste zeigt den zuletzt gespeicherten Stand.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
   },
@@ -260,6 +262,15 @@
     "modeText": "Text",
     "modeVoice": "Sprache",
     "starting": "Öffne…",
+    "preparing": {
+      "title": "Simulation wird vorbereitet",
+      "setup": "Deine Einstellungen werden übernommen…",
+      "patient": "Der Patient wird vorbereitet…",
+      "case": "Der klinische Fall wird erstellt…",
+      "stillPreparing": "Der Fall wird noch vorbereitet. Das Gespräch öffnet sich, sobald er bereit ist.",
+      "opening": "Der Patient ist bereit. Das Gespräch wird geöffnet…",
+      "estimated": "Geschätzter Vorbereitungsfortschritt"
+    },
     "title": "Neuer Fall",
     "difficulty": "Schwierigkeit",
     "easy": "Leicht",

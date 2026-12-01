@@ -16,7 +16,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 
 const ICON_SIZE = 18;
-export const markReplyTypography = { fontSize: 17.5, lineHeight: 26 };
+export const markReplyTypography = { fontSize: 17, lineHeight: 26 };
 const LINE_HEIGHT = markReplyTypography.lineHeight;
 
 const PHRASE_MS = 7000;

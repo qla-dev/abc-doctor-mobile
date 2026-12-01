@@ -84,7 +84,7 @@ export function PracticeSetup({ workflowId }: { workflowId?: number }) {
     void start('timer', difficulty, duration);
   }, [difficulty, editedValue, editRevision, start]);
 
-  const openStart = (mode: PatientStartMode) => {
+  const openStartOptions = (mode: PatientStartMode) => {
     void Haptics.selectionAsync();
     if (mode !== 'timer') {
       setEditing(mode);
@@ -135,7 +135,8 @@ export function PracticeSetup({ workflowId }: { workflowId?: number }) {
           difficulty={difficulty}
           starting={starting}
           disabled={loading || starting !== null || selectedScenarios.length === 0}
-          onStart={openStart}
+          onOptions={openStartOptions}
+          onStart={mode => void start(mode, mode === 'quick' ? 'medium' : difficulty, mode === 'timer' ? minutes : undefined)}
         />
       </ScrollView>
       {editing === 'scenarios' ? (

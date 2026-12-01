@@ -145,7 +145,7 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
     row: { paddingHorizontal: 12, paddingVertical: 8 },
     card: { paddingTop: 2, paddingBottom: 8 },
     input: {
-      color: colors.text, fontSize: 16, lineHeight: LINE,
+      color: colors.text, fontSize: 17, lineHeight: LINE,
       paddingTop: 12, paddingBottom: 6, paddingHorizontal: 16,
       // Both allow for the padding above: a height is the box, not the text inside it.
       minHeight: LINE + 18, maxHeight: LINE * MAX_LINES + 18,

@@ -8,13 +8,14 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export type PatientStartMode = 'quick' | 'timer' | 'difficulty';
 
-export function PatientStartOptions({ hints, onHintsChange, minutes, difficulty, starting, disabled, onStart }: {
+export function PatientStartOptions({ hints, onHintsChange, minutes, difficulty, starting, disabled, onOptions, onStart }: {
   hints: boolean;
   onHintsChange: (value: boolean) => void;
   minutes: number;
   difficulty: Difficulty;
   starting: PatientStartMode | null;
   disabled: boolean;
+  onOptions: (mode: PatientStartMode) => void;
   onStart: (mode: PatientStartMode) => void;
 }) {
   const { colors } = useTheme();
@@ -53,14 +54,18 @@ export function PatientStartOptions({ hints, onHintsChange, minutes, difficulty,
           busy={starting === mode}
           disabled={disabled}
           dimmed={disabled && !starting}
-          onPress={() => onStart(mode)}
+          onOptions={() => onOptions(mode)}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            onStart(mode);
+          }}
         />
       ))}
     </>
   );
 }
 
-export function PatientStartCard({ icon: Icon, label, detail, singleLineDetail, tint, busy, disabled, dimmed, onPress }: {
+export function PatientStartCard({ icon: Icon, label, detail, singleLineDetail, tint, busy, disabled, dimmed, onOptions, onPress }: {
   icon: LucideIcon;
   label: string;
   detail: string;
@@ -69,9 +74,56 @@ export function PatientStartCard({ icon: Icon, label, detail, singleLineDetail, 
   busy: boolean;
   disabled: boolean;
   dimmed?: boolean;
+  onOptions?: () => void;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
+  const body = (
+    <>
+      <Icon size={30} color={tint} />
+      <View style={styles.text}>
+        <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+        <Text numberOfLines={singleLineDetail ? 1 : undefined} adjustsFontSizeToFit={singleLineDetail} style={[styles.value, { color: tint }]}>{detail}</Text>
+      </View>
+    </>
+  );
+  const play = (
+    <View pointerEvents="none" style={styles.endControl}>
+      <GlassPanel radius={28} tintColor={tint} fallbackColor={tint} style={styles.endControl}>
+        {busy ? <ActivityIndicator color="#FFF" /> : <Play size={23} color="#FFF" fill="#FFF" />}
+      </GlassPanel>
+    </View>
+  );
+  const surface = { backgroundColor: tint + '29', opacity: dimmed ? 0.5 : 1 };
+
+  if (onOptions) {
+    return (
+      <View style={[styles.row, styles.split, surface]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label}, ${detail}`}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onOptions}
+          style={({ pressed }) => [styles.optionsArea, pressed && styles.pressed]}
+        >
+          {body}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t('setup.start')}, ${label}`}
+          accessibilityState={{ disabled, busy }}
+          disabled={disabled}
+          onPress={onPress}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          {play}
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,24 +131,19 @@ export function PatientStartCard({ icon: Icon, label, detail, singleLineDetail, 
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { backgroundColor: tint + '29', opacity: pressed ? 0.7 : dimmed ? 0.5 : 1 }]}
+      style={({ pressed }) => [styles.row, surface, pressed && styles.pressed]}
     >
-      <Icon size={30} color={tint} />
-      <View style={styles.text}>
-        <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
-        <Text numberOfLines={singleLineDetail ? 1 : undefined} adjustsFontSizeToFit={singleLineDetail} style={[styles.value, { color: tint }]}>{detail}</Text>
-      </View>
-      <View pointerEvents="none" style={styles.endControl}>
-        <GlassPanel radius={28} tintColor={tint} fallbackColor={tint} style={styles.endControl}>
-          {busy ? <ActivityIndicator color="#FFF" /> : <Play size={23} color="#FFF" fill="#FFF" />}
-        </GlassPanel>
-      </View>
+      {body}
+      {play}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 24 },
+  split: { padding: 0, paddingRight: 16, gap: 0 },
+  optionsArea: { flex: 1, minHeight: 88, padding: 16, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.7 },
   hintsRow: { paddingRight: 28 },
   text: { flex: 1 },
   label: { fontSize: 20, fontWeight: '700' },

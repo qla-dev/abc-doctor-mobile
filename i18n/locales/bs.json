@@ -192,6 +192,8 @@
     "highest": "Najviši nivo",
     "you": "Ti",
     "noRank": "Još niko na rang-listi.",
+    "unranked": "Bez plasmana",
+    "xpSyncFailed": "XP s ovog uređaja trenutno se ne može sinhronizovati. Rang-lista prikazuje posljednji spremljeni rezultat.",
     "days_one": "{{count}} dan",
     "days_few": "{{count}} dana",
     "days_other": "{{count}} dana"
@@ -263,6 +265,15 @@
     "modeText": "Tekst",
     "modeVoice": "Glas",
     "starting": "Otvaram…",
+    "preparing": {
+      "title": "Pripremamo simulaciju",
+      "setup": "Primjenjujemo tvoje postavke…",
+      "patient": "Pripremamo pacijenta…",
+      "case": "Sastavljamo klinički slučaj…",
+      "stillPreparing": "Još pripremamo slučaj. Otvorit ćemo razgovor čim bude spreman.",
+      "opening": "Pacijent je spreman. Otvaramo razgovor…",
+      "estimated": "Procijenjeni napredak pripreme"
+    },
     "title": "Novi slučaj",
     "difficulty": "Težina",
     "easy": "Lako",

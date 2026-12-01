@@ -20,6 +20,8 @@
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.abc.qla.dev",
+          "group.abc.qla.dev",
+          "group.abc.qla.dev",
           "group.abc.qla.dev"
         ]
       },
@@ -43,6 +45,27 @@
         "RECEIVE_BOOT_COMPLETED",
         "SCHEDULE_EXACT_ALARM",
         "INTERNET",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.INTERNET",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.VIBRATE",
@@ -139,7 +162,7 @@
       "@bacons/apple-targets"
     ],
     "scheme": "abcdoctor",
-    "owner": "kulasinn-2",
+    "owner": "kulasinn",
     "extra": {
       "router": {
         "asyncRoutes": {
@@ -168,12 +191,30 @@
                       "group.abc.qla.dev"
                     ]
                   }
+                },
+                {
+                  "bundleIdentifier": "abc.qla.dev.widget",
+                  "targetName": "ABCDoctorWidget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.abc.qla.dev"
+                    ]
+                  }
+                },
+                {
+                  "bundleIdentifier": "abc.qla.dev.widget",
+                  "targetName": "ABCDoctorWidget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.abc.qla.dev"
+                    ]
+                  }
                 }
               ]
             }
           }
         },
-        "projectId": "a2da4291-2107-4fde-9fd8-105017d5b0f8"
+        "projectId": "2ee99cf3-4493-4d83-a927-cd3c76c190fe"
       },
       "googleAuth": {
         "webClientId": "338186716107-j8ifac27k51mlucgmjd9d4hohaarpsef.apps.googleusercontent.com",

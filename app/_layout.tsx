@@ -111,7 +111,10 @@ function RootStack() {
         <Stack.Screen name="chat" options={{ headerShown: false, animation: "slide_from_bottom", animationDuration: 280 }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
         <Stack.Screen name="patient-preference" options={{
-          presentation: 'modal',
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75],
+          sheetCornerRadius: 32,
+          sheetGrabberVisible: true,
           gestureEnabled: true,
           headerBackVisible: false,
           ...(Platform.OS === 'android' ? { animation: 'slide_from_bottom' } : {}),

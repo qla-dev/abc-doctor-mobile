@@ -9,6 +9,7 @@ import { HandbookFieldIcon } from '@/components/common/HandbookFieldIcon';
 import { PatientPreferenceSheet } from '@/components/mark/PatientPreferenceSheet';
 import { PatientPreferenceCards } from '@/components/mark/PatientPreferenceCards';
 import { PatientStartOptions, type PatientStartMode } from '@/components/mark/PatientStartOptions';
+import { PatientStartingView } from '@/components/mark/PatientStartingView';
 import { useLanguage } from '@/context/LanguageContext';
 import { useHandbook } from '@/hooks/useHandbook';
 import type { CaseSetup, Difficulty } from '@/lib/caseGenerator';
@@ -28,29 +29,45 @@ export default function PatientSimulatorScreen() {
   const [setup, setSetup] = useState<CaseSetup>({ difficulty: 'medium', specialty: 'any', gender: 'any', ageBand: '35-54' });
   const [editing, setEditing] = useState<'gender' | 'ageBand' | 'difficulty' | 'quick' | null>(null);
   const [hintsEnabled, setHintsEnabled] = useState(false);
-  const [starting, setStarting] = useState<PatientStartMode | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [readyThread, setReadyThread] = useState<number | null>(null);
   const [minutes, setMinutes] = useState(DEFAULT_CASE_MINUTES);
   const startingRef = useRef(false);
+  const mounted = useRef(false);
   const pendingEdit = useRef<string | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (readyThread === null) return;
+    const transition = setTimeout(() => {
+      router.replace({ pathname: '/mark', params: { conversationId: String(readyThread) } });
+    }, 280);
+    return () => clearTimeout(transition);
+  }, [readyThread]);
 
   const start = useCallback(async (mode: PatientStartMode, difficulty: Difficulty, duration?: number) => {
     if (startingRef.current) return;
     startingRef.current = true;
-    setStarting(mode);
+    setStarting(true);
     setError('');
     try {
       const caseSetup = { ...setup, difficulty };
       const thread = await Mark.startConversation('patient_simulator', 'text', undefined, undefined, undefined, caseSetup);
+      if (!mounted.current) return;
       if (duration !== undefined) conversationStorage.set(conversationKey(caseTimerKey(thread.id)), Date.now() + duration * 60_000);
       if (mode !== 'timer') conversationStorage.set(caseStartOptionKey(thread.id), mode === 'quick' ? mode : difficulty);
       if (hintsEnabled) conversationStorage.set(caseHintsKey(thread.id), true);
-      router.replace({ pathname: '/mark', params: { conversationId: String(thread.id) } });
+      setReadyThread(thread.id);
     } catch (e) {
+      if (!mounted.current) return;
       setError((e as Error).message);
-    } finally {
       startingRef.current = false;
-      setStarting(null);
+      setStarting(false);
     }
   }, [hintsEnabled, setup]);
 
@@ -65,7 +82,7 @@ export default function PatientSimulatorScreen() {
     }
   }, [editedField, editedValue, editRevision, setup.difficulty, start]);
 
-  const openStart = (field: PatientStartMode) => {
+  const openStartOptions = (field: PatientStartMode) => {
     void Haptics.selectionAsync();
     if (field !== 'timer') {
       setEditing(field);
@@ -76,17 +93,24 @@ export default function PatientSimulatorScreen() {
     router.push({ pathname: '/patient-preference', params: { value: String(minutes), revision } });
   };
 
-  const busy = starting !== null;
+  if (starting) {
+    return (
+      <>
+        <Stack.Screen options={{ title, headerShown: false }} />
+        <PatientStartingView ready={readyThread !== null} />
+      </>
+    );
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title, headerShown: true }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <PatientPreferenceCards setup={setup} disabled={busy} onEdit={setEditing} />
+        <PatientPreferenceCards setup={setup} onEdit={setEditing} />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
           {specialties.map(field => {
@@ -98,7 +122,6 @@ export default function PatientSimulatorScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  disabled={busy}
                   onPress={() => { void Haptics.selectionAsync(); setSetup(current => ({ ...current, specialty: field.id })); }}
                   style={styles.chip}
                 >
@@ -124,9 +147,10 @@ export default function PatientSimulatorScreen() {
           onHintsChange={setHintsEnabled}
           minutes={minutes}
           difficulty={setup.difficulty}
-          starting={starting}
-          disabled={busy}
-          onStart={openStart}
+          starting={null}
+          disabled={false}
+          onOptions={openStartOptions}
+          onStart={mode => void start(mode, mode === 'quick' ? 'medium' : setup.difficulty, mode === 'timer' ? minutes : undefined)}
         />
       </ScrollView>
       {editing ? (

@@ -646,7 +646,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     sending: { opacity: 0.55 },
     failed: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.red },
     unsent: { color: colors.red, fontSize: 11, fontWeight: '700', marginTop: 4 },
-    mineText: { color: '#FFFFFF', fontSize: 16.5 },
+    mineText: { color: '#FFFFFF', fontSize: 17 },
     // A line with the width of the screen behind it can afford the size a bubble could not.
     hisText: { color: colors.text, ...markReplyTypography },
   });
