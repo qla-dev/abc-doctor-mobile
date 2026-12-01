@@ -1,5 +1,3 @@
-import { resolveMode } from '@/lib/conversationMode';
-import { useConversationPreferences } from '@/stores/conversationPreferences';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
@@ -36,7 +34,6 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
   starting: boolean;
 }) {
   const { colors } = useTheme();
-  const mode = useConversationPreferences(state => state.mode);
   const { t } = useLanguage();
   const [category, setCategory] = useState<Category>('symptoms');
 
@@ -91,22 +88,22 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
           const Icon = look.icon;
           const tint = tintFor(look.tone);
           const active = skill.key === activeKey;
-          const compatible = resolveMode(mode, skill).compatible;
+          const available = skill.supports_text || skill.supports_voice;
 
           return (
             <Pressable
               key={skill.id}
-              disabled={starting || !compatible}
+              disabled={starting || !available}
               onPress={() => {
                 void Haptics.selectionAsync();
-                onStart(skill, resolveMode(mode, skill).input);
+                onStart(skill, skill.supports_text ? 'text' : 'voice');
                 onClose();
               }}
               style={({ pressed }) => [
                 styles.card,
                 active && { borderColor: tint, backgroundColor: tint + '1A' },
                 pressed && { opacity: 0.75 },
-                !compatible && { opacity: 0.45 },
+                !available && { opacity: 0.45 },
               ]}
             >
               <View style={styles.cardHeader}>
@@ -119,9 +116,6 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
               </View>
               {skill.description ? (
                 <Text style={styles.desc} numberOfLines={3}>{skill.description}</Text>
-              ) : null}
-              {!compatible ? (
-                <Text style={[styles.desc, { color: colors.red }]}>Select a voice mode</Text>
               ) : null}
               {active ? <Check size={16} color={tint} style={styles.tick} /> : null}
             </Pressable>

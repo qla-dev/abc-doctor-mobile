@@ -12,6 +12,7 @@ import { QuizOptionRow } from '@/components/common/QuizOptionRow';
 import { ProgressRing } from '@/components/common/ProgressRing';
 import { QUIZ_QUESTIONS_DATA } from '@/data/quizzesData';
 import { QuizHistory, Streak } from '@/services/storage';
+import { trackLearning } from '@/stores/learningActivity';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 
@@ -47,6 +48,8 @@ export default function QuizPlayerScreen() {
   const isCorrect = question.options.find((option) => option.id === selected)?.isCorrect ?? false;
 
   const submit = () => {
+    if (!selected || revealed) return;
+    trackLearning('answers', `local:${startedAt}:${question.id}`);
     setRevealed(true);
     if (isCorrect) setScore((value) => value + 1);
     setAnswers((current) => [

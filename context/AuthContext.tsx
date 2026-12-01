@@ -1,4 +1,4 @@
-import { setConversationUser } from '@/stores/conversationPreferences';
+import { setConversationUser } from '@/stores/conversationStorage';
 import { apiRequest, setAccessToken, setUnauthorizedHandler } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { authStorage } from '@/lib/authStorage';

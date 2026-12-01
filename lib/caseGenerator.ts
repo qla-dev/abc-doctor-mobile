@@ -6,7 +6,7 @@ export type CaseSetup = {
   difficulty: Difficulty;
   specialty: string | 'any';
   gender: GenderChoice;
-  ageBand: AgeBand;
+  ageBand: AgeBand | 'any';
 };
 
 export const AGE_BANDS: AgeBand[] = ['18-34', '35-54', '55-74', '75+'];
@@ -16,16 +16,15 @@ function pick<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** The clinical templates currently supported by the backend. */
-export function availableSpecialties(): string[] {
-  return ['Cardiology', 'Surgery'];
+export function randomAgeBand(): AgeBand {
+  return pick(AGE_BANDS);
 }
 
-export function randomSetup(): CaseSetup {
+export function randomSetup(specialties: string[]): CaseSetup {
   return {
     difficulty: pick(DIFFICULTIES),
-    specialty: pick([...availableSpecialties(), 'any']),
+    specialty: pick([...specialties, 'any']),
     gender: pick<GenderChoice>(['M', 'F', 'any']),
-    ageBand: pick(AGE_BANDS),
+    ageBand: randomAgeBand(),
   };
 }

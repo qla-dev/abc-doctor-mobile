@@ -1,5 +1,6 @@
 import { createMMKV } from 'react-native-mmkv';
 import type { FlashcardRating, QuizResultRecord } from '@/types';
+import { resetLearningProgress } from '@/stores/learningActivity';
 
 /**
  * Synchronous key/value storage. MMKV is used rather than AsyncStorage because these reads
@@ -147,4 +148,5 @@ export const Streak = {
 /** Wipes everything. Used by the settings screen, and by nothing else. */
 export function resetAll() {
   Object.values(KEYS).forEach(key => store.remove(key));
+  resetLearningProgress();
 }

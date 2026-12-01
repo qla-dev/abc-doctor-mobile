@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +19,7 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { configurePurchases, purchasesAvailable, identifyUser } from '@/lib/purchases';
 import { useOTAUpdate } from '@/hooks/useOTAUpdate';
+import { useLearningXpSync } from '@/hooks/useDailyChallenge';
 import '@/i18n';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 
@@ -94,18 +96,26 @@ function RootStack() {
          * start of the dismiss animation stands in for the tap — the earliest signal there is.
          * fitness does the same in its popScreenListeners.
          */
-        screenListeners={{
-          transitionStart: (event: { data?: { closing?: boolean } }) => {
-            if (event.data?.closing) void Haptics.selectionAsync();
+        screenListeners={({ navigation }) => ({
+          transitionStart: event => {
+            if (!event.data.closing || !event.target) return;
+            const { routes } = navigation.getState();
+            const index = routes.findIndex((route: { key: string }) => route.key === event.target);
+            if (index === -1 || (routes.length > 1 && index === routes.length - 1)) void Haptics.selectionAsync();
           },
-        }}
+        })}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         {/* Chat and voice live outside the tab navigator, as freightbook does with app/lena.tsx:
             an immersive full-bleed surface, not a themed screen with a tab bar under it. */}
         <Stack.Screen name="chat" options={{ headerShown: false, animation: "slide_from_bottom", animationDuration: 280 }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
-        <Stack.Screen name="conversation-mode" />
+        <Stack.Screen name="patient-preference" options={{
+          presentation: 'modal',
+          gestureEnabled: true,
+          headerBackVisible: false,
+          ...(Platform.OS === 'android' ? { animation: 'slide_from_bottom' } : {}),
+        }} />
         <Stack.Screen name="store" options={{ headerShown: false, presentation: "modal" }} />
         <Stack.Screen name="voice" options={{ headerShown: false, presentation: "fullScreenModal", animation: "fade" }} />
       </Stack>
@@ -116,6 +126,7 @@ function RootStack() {
 function AuthGate() {
   const { authenticated, ready, user } = useAuth();
   useOTAUpdate();
+  useLearningXpSync(authenticated ? user?.id : undefined);
 
   useEffect(() => {
     if (purchasesAvailable()) configurePurchases();

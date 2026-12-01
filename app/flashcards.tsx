@@ -1,26 +1,25 @@
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useContext, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
+import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2 } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { FlashcardFlipCard } from '@/components/common/FlashcardFlipCard';
+import { AppButton } from '@/components/common/AppButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@/components/common/Badge';
 import { FLASHCARDS_DATA } from '@/data/flashcardsData';
-import { fromStored, previewIntervals, review, toStored, newState, type ReviewState } from '@/lib/scheduler';
+import { fromStored, review, toStored, newState, type ReviewState } from '@/lib/scheduler';
 import { Reviews, Streak } from '@/services/storage';
-import type { FlashcardRating } from '@/types';
-
-const RATINGS: { key: FlashcardRating; tone: 'red' | 'orange' | 'blue' | 'green' }[] = [
-  { key: 'again', tone: 'red' },
-  { key: 'hard', tone: 'orange' },
-  { key: 'good', tone: 'blue' },
-  { key: 'easy', tone: 'green' },
-];
+import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 
 export default function FlashcardsScreen() {
+  const { bottom } = useSafeAreaInsets();
+  const glass = useLiquidGlassActive();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { colors } = useTheme();
   const { t } = useLanguage();
   const g = createGlobalStyles(colors);
@@ -34,7 +33,7 @@ export default function FlashcardsScreen() {
 
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [done, setDone] = useState(0);
+  const [seenAnswer, setSeenAnswer] = useState(false);
 
   const card = queue[index];
 
@@ -45,18 +44,10 @@ export default function FlashcardsScreen() {
     return saved ? fromStored(saved) : newState();
   }, [card]);
 
-  const intervals = useMemo(() => previewIntervals(state), [state]);
-  const tint = { red: colors.red, orange: colors.orange, blue: colors.blue, green: colors.green };
-
   const styles = StyleSheet.create({
-    body: { padding: 16, gap: 16 },
+    body: { paddingHorizontal: 16, paddingTop: (glass ? headerHeight : 0) + 16, paddingBottom: Math.max(bottom, 12), gap: 16 },
     meta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     counter: { color: colors.muted, fontSize: 12.5, fontWeight: '700', marginLeft: 'auto' },
-    ratings: { flexDirection: 'row', gap: 8 },
-    rating: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 14, gap: 3 },
-    ratingLabel: { fontSize: 13, fontWeight: '800' },
-    ratingInterval: { fontSize: 11, fontWeight: '600', opacity: 0.85 },
-    prompt: { color: colors.muted, fontSize: 13, textAlign: 'center' },
   });
 
   if (!card) {
@@ -72,58 +63,36 @@ export default function FlashcardsScreen() {
     );
   }
 
-  const rate = (rating: FlashcardRating) => {
-    const next = review(state, rating);
-    Reviews.save(toStored(card.id, next, rating));
+  const nextCard = () => {
+    if (!seenAnswer) return;
+    Reviews.save(toStored(card.id, review(state, 'good'), 'good'));
     Streak.touch();
-    setDone(value => value + 1);
     setFlipped(false);
-    setIndex(value => value + 1);
+    setSeenAnswer(false);
+    setIndex(index + 1);
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={g.screen} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+    <View style={[g.screen, styles.body]}>
       <Stack.Screen options={{ title: t('flashcards.title') }} />
       <View style={styles.meta}>
         <Badge label={card.category} tone="indigo" />
-        <Badge label={`${t('flashcards.due')} ${done}/${queue.length}`} tone="muted" />
+        <Badge label={`${t('flashcards.due')} ${index}/${queue.length}`} tone="muted" />
         <Text style={styles.counter}>{index + 1}/{queue.length}</Text>
       </View>
 
       <FlashcardFlipCard
+        key={card.id}
         front={card.frontPrompt}
         back={card.backAnswer}
         hint={card.clinicalHint}
         hintLabel={t('flashcards.hint')}
+        fill
         flipped={flipped}
-        onFlip={() => setFlipped(value => !value)}
+        onFlip={() => { if (!flipped) setSeenAnswer(true); setFlipped(!flipped); }}
       />
 
-      {flipped ? (
-        <View style={styles.ratings}>
-          {RATINGS.map(rating => (
-            <Pressable
-              key={rating.key}
-              onPress={() => rate(rating.key)}
-              style={({ pressed }) => [
-                styles.rating,
-                { backgroundColor: tint[rating.tone] + '22', opacity: pressed ? 0.6 : 1 },
-              ]}
-            >
-              <Text style={[styles.ratingLabel, { color: tint[rating.tone] }]}>
-                {t(`flashcards.${rating.key}`)}
-              </Text>
-              <Text style={[styles.ratingInterval, { color: tint[rating.tone] }]}>
-                {intervals[rating.key]}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <Text style={styles.prompt}>{t('flashcards.tapToReveal')}</Text>
-      )}
-    </ScrollView>
+      <AppButton label={t('flashcards.nextCard')} full glass rounded disabled={!seenAnswer} onPress={nextCard} />
+    </View>
   );
 }

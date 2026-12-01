@@ -37,8 +37,7 @@ function IosTabs() {
           <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' } as any} />
           <NativeTabs.Trigger.Label>{t('tabs.handbook')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        {/* Search discovers Mark's modes and workflows. The field stays unfocused on entry. */}
-        <NativeTabs.Trigger name="ai" role="search">
+        <NativeTabs.Trigger name="ai" role="search" disableAutomaticSearchActivation prominent>
           <NativeTabs.Trigger.Icon sf={{ default: 'sparkles', selected: 'sparkles' } as any} />
           <NativeTabs.Trigger.Label>{t('tabs.ai')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>

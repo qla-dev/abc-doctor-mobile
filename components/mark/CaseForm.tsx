@@ -3,7 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { Mic, MessageSquareText, Shuffle } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
-import { AGE_BANDS, availableSpecialties, randomSetup, type CaseSetup } from '@/lib/caseGenerator';
+import { AGE_BANDS, randomSetup, type CaseSetup } from '@/lib/caseGenerator';
+import { useHandbook } from '@/hooks/useHandbook';
 import type { Modality } from '@/services/mark';
 
 /**
@@ -23,6 +24,8 @@ export function CaseForm({ setup, onChange, onStart, starting }: {
 }) {
   const { colors } = useTheme();
   const { t } = useLanguage();
+  const { data: handbook } = useHandbook();
+  const fields = handbook?.fields ?? [];
 
   const styles = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 },
@@ -109,7 +112,7 @@ export function CaseForm({ setup, onChange, onStart, starting }: {
         label={t('setup.age')}
         value={setup.ageBand}
         onPick={ageBand => onChange({ ageBand })}
-        options={AGE_BANDS.map(band => ({ value: band, label: band }))}
+        options={[{ value: 'any', label: t('setup.anyAge') }, ...AGE_BANDS.map(band => ({ value: band, label: band }))]}
         scrolls
       />
       <Row
@@ -118,14 +121,14 @@ export function CaseForm({ setup, onChange, onStart, starting }: {
         onPick={specialty => onChange({ specialty })}
         options={[
           { value: 'any', label: t('setup.anySpecialty') },
-          ...availableSpecialties().map(name => ({ value: name, label: name })),
+          ...fields.map(field => ({ value: field.id, label: field.name })),
         ]}
         scrolls
       />
 
       <View style={styles.footer}>
         <Pressable
-          onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onChange(randomSetup()); }}
+          onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onChange(randomSetup(fields.map(field => field.id))); }}
           accessibilityRole="button"
           accessibilityLabel={t('setup.randomize')}
           style={styles.dice}

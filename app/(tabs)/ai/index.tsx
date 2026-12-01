@@ -1,14 +1,12 @@
-import { currentMode } from '@/stores/conversationPreferences';
-import { resolveMode } from '@/lib/conversationMode';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { FallbackTabHeader, useTabBarClearance } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useDayControl } from '@/hooks/useDayControl';
+import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
 import {
   Brain, ChevronRight, ClipboardList, Ear, MessageSquareText, MessagesSquare, Mic,
-  Search, Settings, Stethoscope, X,
+  Search, CircleUserRound, Stethoscope, X,
 } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -92,8 +90,6 @@ export default function AiScreen() {
         pathname: '/mark',
         params: {
           conversationId: String(thread.id),
-          // A spoken thread arrives with the line already open; a written one does not.
-          ...(currentMode() === 'high_quality_voice' ? { autoVoice: '1' } : {}),
         },
       });
     } catch (e) {
@@ -108,16 +104,15 @@ export default function AiScreen() {
       router.push('/patient-simulator');
       return;
     }
-    if (!resolveMode(currentMode(), skill).compatible) { setSkillsError('This role requires voice input. Select a voice mode.'); return; }
-    void begin(skill.key, resolveMode(currentMode(), skill).input);
+    void begin(skill.key, skill.supports_text ? 'text' : 'voice');
   };
 
-  const day = useDayControl();
+  const leaderboard = useLeaderboardControl();
   const usesNativeHeader = useScreenHeader({ title: t('tabs.ai'),
-    leftText: day.leftText,
+    left: [leaderboard.native],
     right: [
       { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'gearshape', accessibilityLabel: t('common.settings'), identifier: 'settings', onPress: () => router.push('/settings') }],
+      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
   });
 
   const tintFor = (tone: Tone) => ({
@@ -135,6 +130,12 @@ export default function AiScreen() {
     search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.input, borderRadius: 16, paddingHorizontal: 14 },
     searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.text, fontSize: 15 },
   });
+  const practiceModes = (
+    <View style={styles.modeIcons}>
+      <MessageSquareText size={17} color={colors.blue} />
+      <Mic size={17} color={colors.indigo} />
+    </View>
+  );
 
   return (
     <View style={g.screen} collapsable={false}>
@@ -149,16 +150,14 @@ export default function AiScreen() {
       /> : null}
       <FallbackTabHeader
         title={t('tabs.ai')}
-        dateLabel={day.dateLabel}
-        onDatePress={day.onDatePress}
-        chooseDateLabel={day.chooseDateLabel}
+        left={[leaderboard.fallback]}
         right={[{
           icon: <MessagesSquare size={21} color={colors.blue} />,
           accessibilityLabel: t('history.title'),
           onPress: () => router.push('/history'),
         }, {
-          icon: <Settings size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.settings'),
+          icon: <CircleUserRound size={21} color={colors.blue} />,
+          accessibilityLabel: t('common.profile'),
           onPress: () => router.push('/settings'),
         }]}
       />
@@ -237,6 +236,7 @@ export default function AiScreen() {
                     <Text style={styles.skillLabel}>{t('ai.practiceTitle')}</Text>
                     <Text style={styles.skillDesc} numberOfLines={2}>{t('ai.practiceDescription')}</Text>
                   </View>
+                  {practiceModes}
                   <ChevronRight size={16} color={colors.muted} />
                 </View>
               </AppCard>
@@ -257,6 +257,7 @@ export default function AiScreen() {
                       <Text style={styles.skillLabel}>{workflow.name}</Text>
                       <Text style={styles.skillDesc} numberOfLines={2}>{workflow.purpose}</Text>
                     </View>
+                    {practiceModes}
                     <ChevronRight size={16} color={colors.muted} />
                   </View>
                 </AppCard>
@@ -268,7 +269,6 @@ export default function AiScreen() {
           ) : null}
         </View>
       </ScrollView>
-      {day.sheet}
     </View>
   );
 }

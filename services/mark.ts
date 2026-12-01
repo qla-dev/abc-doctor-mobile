@@ -1,9 +1,8 @@
-import { currentMode } from '@/stores/conversationPreferences';
-import { resolveMode, type ConversationMode } from '@/lib/conversationMode';
 import { enqueue, deliverEntry, flushOutbox, readOutbox } from '@/lib/conversationOutbox';
 import { randomUUID } from 'expo-crypto';
 import { apiRequest } from '@/lib/api';
-import type { CaseSetup } from '@/lib/caseGenerator';
+import type { StudyKind } from '@/lib/handbookStudy';
+import { randomAgeBand, type CaseSetup } from '@/lib/caseGenerator';
 import type { PatientCase } from '@/types';
 import type { RealtimeHistory } from '@/lib/realtimeConversation';
 
@@ -43,7 +42,7 @@ export type MarkConversation = {
   id: number;
   is_practice?: boolean;
   mark_skill_id: number;
-  /** Original input modality; the global preference controls the current interaction. */
+  /** Input modality used when this thread was created. */
   modality: Modality;
   /** The OpenAI voice this patient speaks in, resolved from their sex when the thread opened. */
   voice: string | null;
@@ -62,6 +61,7 @@ export type PatientPresentation = {
   gender: 'M' | 'F';
   specialty: string;
   difficulty: 'easy' | 'medium' | 'hard';
+  symptoms?: string | null;
   source: Pick<PatientCase, 'vitals' | 'physicalExamFindings' | 'investigations'>;
 };
 
@@ -80,7 +80,10 @@ export const Mark = {
   startConversation: (skill: string, modality: Modality = 'text', title?: string, context?: string, sex?: string, caseSetup?: CaseSetup) =>
     apiRequest<MarkConversation>('/conversations', {
       method: 'POST',
-      body: JSON.stringify({ skill, modality: resolveMode(currentMode()).input, mode: currentMode(), title, context, sex, case_setup: caseSetup }),
+      body: JSON.stringify({
+        skill, modality, title, context, sex,
+        case_setup: caseSetup?.ageBand === 'any' ? { ...caseSetup, ageBand: randomAgeBand() } : caseSetup,
+      }),
     }),
 
   /**
@@ -91,23 +94,12 @@ export const Mark = {
     await flushOutbox(conversationId);
     return apiRequest<{ value: string; expires_at: number; model: string; voice: string; call_url: string; history: RealtimeHistory[]; opens_conversation: boolean }>(
       '/mark/realtime/session',
-      { method: 'POST', body: JSON.stringify({ conversation_id: conversationId, mode: currentMode() }) }
+      { method: 'POST', body: JSON.stringify({ conversation_id: conversationId }) }
     );
   },
 
-  /**
-   * A key for a session that only listens: the words appear in the composer while a voice
-   * message is still being spoken. The thread is optional and only lends its case to the
-   * transcriber's prompt.
-   */
-  realtimeTranscription: (conversationId?: number) =>
-    apiRequest<{ value: string; expires_at: number; model: string; url: string }>(
-      '/mark/realtime/transcription',
-      { method: 'POST', body: JSON.stringify({ conversation_id: conversationId ?? null }) }
-    ),
-
   /** Newest first, with the skill loaded — what the history screen lists. */
-  conversations: () => apiRequest<MarkConversation[]>('/conversations'),
+  conversations: (kind?: StudyKind) => apiRequest<MarkConversation[]>(kind ? `/conversations?study_kind=${kind}` : '/conversations'),
 
   conversation: (id: number) => apiRequest<MarkConversation>(`/conversations/${id}`),
 
@@ -142,8 +134,9 @@ export const Mark = {
    * One turn in, one turn back — the API returns both, so nothing here has to poll to find out
    * when Mark has answered.
    */
-  send: (conversationId: number, body: string, modality: Modality = 'text', turnId = randomUUID(), mode: ConversationMode = currentMode()) => {
-    const entry = { key: turnId, conversation_id: conversationId, path: '/messages', payload: { conversation_id: conversationId, body, modality, mode, client_turn_id: turnId } };
+  send: (conversationId: number, body: string, modality: Modality = 'text', turnId = randomUUID(), quizQuestion = false) => {
+    const mode = modality === 'voice' ? 'speech_text' : 'text_text';
+    const entry = { key: turnId, conversation_id: conversationId, path: '/messages', payload: { conversation_id: conversationId, body, modality, mode, client_turn_id: turnId, ...(quizQuestion ? { quiz_question: true } : {}) } };
     enqueue(entry);
     return deliverEntry<{ sent: MarkMessage; reply: MarkMessage; opening?: MarkMessage | null }>(entry);
   },

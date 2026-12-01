@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type PressableProps, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { playClickSound } from '@/lib/sound';
+import { useLanguage } from '@/context/LanguageContext';
 
 /** A togglable row: a checkbox that fills the width, for settings and multi-select lists. */
 export function CheckRow({ label, description, checked, onToggle, last }: {
@@ -41,34 +42,77 @@ export function CheckRow({ label, description, checked, onToggle, last }: {
   );
 }
 
-/** A single-choice row. The tick sits on the right, as iOS does it in its own settings lists. */
-export function OptionRow({ label, description, leading, selected, onSelect, last }: {
-  label: string; description?: string; leading?: ReactNode; selected: boolean; onSelect: () => void; last?: boolean;
+export function SettingsRow({ label, description, leading, tileStyle, trailing, badge, onPress, disabled, accessibilityRole = 'button', accessibilityState, last }: {
+  label: string;
+  description?: string;
+  leading: ReactNode;
+  tileStyle?: ViewStyle;
+  trailing?: ReactNode;
+  badge?: { label: string; tone?: 'blue' | 'green' };
+  onPress?: () => void;
+  disabled?: boolean;
+  accessibilityRole?: PressableProps['accessibilityRole'];
+  accessibilityState?: PressableProps['accessibilityState'];
+  last?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14, minHeight: 56 },
+    tile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
+    body: { flex: 1, minWidth: 0 },
     label: { color: colors.text, fontSize: 15, fontWeight: '600' },
-    description: { color: colors.muted, fontSize: 12.5, lineHeight: 17, marginTop: 2 },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 14 },
+    description: { color: colors.muted, fontSize: 12.5, marginTop: 1 },
+    pill: { minHeight: 24, paddingHorizontal: 9, borderRadius: 12, justifyContent: 'center' },
+    pillText: { fontSize: 11.5, fontWeight: '700' },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 62 },
   });
+  const tint = colors[badge?.tone ?? 'blue'];
+  const content = (
+    <>
+      <View style={[styles.tile, tileStyle]}>{leading}</View>
+      <View style={styles.body}>
+        <Text style={styles.label}>{label}</Text>
+        {description ? <Text style={styles.description} numberOfLines={1}>{description}</Text> : null}
+      </View>
+      {badge ? (
+        <View style={[styles.pill, { backgroundColor: tint + '22' }]}>
+          <Text style={[styles.pillText, { color: tint }]}>{badge.label}</Text>
+        </View>
+      ) : trailing}
+    </>
+  );
   return (
     <>
-      <Pressable
-        accessibilityRole="radio"
-        accessibilityState={{ selected }}
-        onPress={() => { void playClickSound(); void Haptics.selectionAsync(); onSelect(); }}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
-      >
-        {leading}
-        <View style={{ flex: 1 }}>
-          <Text style={styles.label}>{label}</Text>
-          {description ? <Text style={styles.description}>{description}</Text> : null}
-        </View>
-        {selected ? <Check size={18} color={colors.blue} strokeWidth={2.5} /> : null}
-      </Pressable>
+      {onPress ? (
+        <Pressable
+          accessibilityRole={accessibilityRole}
+          accessibilityState={accessibilityState}
+          disabled={disabled}
+          onPress={() => { void Haptics.selectionAsync(); onPress(); }}
+          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.65 : 1 }]}
+        >
+          {content}
+        </Pressable>
+      ) : <View style={styles.row}>{content}</View>}
       {last ? null : <View style={styles.divider} />}
     </>
+  );
+}
+
+export function OptionRow({ label, leading, selected, onSelect, last }: {
+  label: string; leading: ReactNode; selected: boolean; onSelect: () => void; last?: boolean;
+}) {
+  const { t } = useLanguage();
+  return (
+    <SettingsRow
+      label={label}
+      leading={leading}
+      badge={selected ? { label: t('settings.selected'), tone: 'green' } : undefined}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      onPress={() => { void playClickSound(); onSelect(); }}
+      last={last}
+    />
   );
 }
 

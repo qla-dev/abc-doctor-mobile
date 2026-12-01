@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useContext, useMemo, useRef } from 'react';
+import { ReactNode, type RefObject, useCallback, useContext } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import BottomSheet, { BottomSheetBackdrop, BottomSheetFooter, BottomSheetScrollView, BottomSheetView, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -11,15 +11,23 @@ import { AppButton } from './AppButton';
  * tapping the backdrop; a sheet that can only be closed by a button strands people who opened
  * it by accident.
  */
-export function CustomBottomSheet({ open, onClose, title, children, footer, scrollable = false }: {
+const DEFAULT_SNAP_POINTS = ['45%', '85%'];
+export const CONTENT_SNAP_POINTS: string[] = [];
+
+export function CustomBottomSheet({
+  open, onClose, title, children, footer, scrollable = false,
+  sheetRef, cornerRadius, snapPoints = DEFAULT_SNAP_POINTS, edgeToEdge = false,
+}: {
   open: boolean; onClose: () => void; title?: string; children: ReactNode;
   /** Kept at the foot of the sheet while the body scrolls. */
   footer?: ReactNode;
   scrollable?: boolean;
+  sheetRef?: RefObject<BottomSheet | null>;
+  cornerRadius?: number;
+  snapPoints?: string[];
+  edgeToEdge?: boolean;
 }) {
   const { colors } = useTheme();
-  const sheet = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ['45%', '85%'], []);
 
   const handleChange = useCallback((index: number) => {
     if (index === -1) onClose();
@@ -41,20 +49,26 @@ export function CustomBottomSheet({ open, onClose, title, children, footer, scro
   const styles = StyleSheet.create({
     background: { backgroundColor: colors.card },
     handle: { backgroundColor: colors.muted },
-    content: { padding: 16, gap: 12 },
-    title: { color: colors.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 },
+    content: { paddingVertical: 16, paddingHorizontal: edgeToEdge ? 0 : 16, gap: 12 },
+    title: { color: colors.text, fontSize: 19, fontWeight: '800', letterSpacing: -0.3, marginHorizontal: edgeToEdge ? 16 : 0 },
   });
 
   return (
     <BottomSheet
-      ref={sheet}
+      ref={sheetRef}
       index={0}
       snapPoints={snapPoints}
-      enableDynamicSizing={scrollable || footer ? false : undefined}
+      enableDynamicSizing={footer || (scrollable && snapPoints.length > 0) ? false : undefined}
       enablePanDownToClose
       onChange={handleChange}
       backdropComponent={renderBackdrop}
-      backgroundStyle={styles.background}
+      backgroundStyle={cornerRadius === undefined ? styles.background : {
+        ...styles.background,
+        borderTopLeftRadius: cornerRadius,
+        borderTopRightRadius: cornerRadius,
+        borderBottomLeftRadius: 0,
+        borderBottomRightRadius: 0,
+      }}
       handleIndicatorStyle={styles.handle}
       footerComponent={footer ? renderFooter : undefined}
     >
@@ -74,6 +88,11 @@ export function CustomBottomSheet({ open, onClose, title, children, footer, scro
       )}
     </BottomSheet>
   );
+}
+
+export function SheetContentFooter({ children }: { children: ReactNode }) {
+  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  return <View style={{ gap: 8, paddingBottom: Math.max(0, bottom - 12) }}>{children}</View>;
 }
 
 export type SheetAction = {

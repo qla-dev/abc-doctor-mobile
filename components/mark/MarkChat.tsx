@@ -1,39 +1,48 @@
 import { AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { ModePicker } from './ModePicker';
-import { resolveMode, type ConversationMode } from '@/lib/conversationMode';
-import { useConversationPreferences, currentMode, conversationKey, conversationStorage } from '@/stores/conversationPreferences';
-import { useDeviceSpeech } from '@/lib/deviceSpeech';
+import { caseHintsKey, caseStartOptionKey, conversationKey, conversationStorage } from '@/stores/conversationStorage';
+import { caseTimerKey } from '@/lib/caseTimer';
+import { CaseTimer } from '@/components/mark/CaseTimer';
+import { CaseHintSheet } from '@/components/mark/CaseHintSheet';
+import { useVoiceNote } from '@/lib/voiceNote';
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
+  forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View,
-  type ScrollViewInstance, type StyleProp, type TextStyle,
+  ActivityIndicator, Pressable, StyleSheet, Text, View,
+  type StyleProp, type TextStyle,
 } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
+import type { NativeStackNavigationProp } from 'expo-router/build/react-navigation/native-stack/types';
+import type { ParamListBase } from 'expo-router/build/react-navigation/routers/types';
+import { KeyboardChatScrollView, useReanimatedKeyboardAnimation, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
 import * as Haptics from 'expo-haptics';
-import { ChevronLeft, MessageSquare, Sparkles } from 'lucide-react-native';
+import { ChevronLeft, History, Lightbulb } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { FallbackTabHeader } from '@/components/common/TabHeader';
+import { CONTENT_SNAP_POINTS, CustomBottomSheet, SheetContentFooter } from '@/components/common/Sheets';
+import { AppButton } from '@/components/common/AppButton';
+import { BottomScrollEdgeProvider, useBottomScrollEdgeRef } from '@/components/common/BottomScrollEdge';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
 import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { TypingText } from '@/components/common/TypingText';
 import { MarkCallBar } from '@/components/mark/MarkCallBar';
 import {
-  MarkComposer, useKeyboardHeight, type MarkComposerHandle,
+  MarkComposer, type MarkComposerHandle,
 } from '@/components/mark/MarkComposer';
 import { SymptomsSheet } from '@/components/mark/SymptomsSheet';
 import { PracticeSheet } from '@/components/mark/PracticeSheet';
 import { Practice } from '@/services/practice';
-import { MarkThinking } from '@/components/mark/MarkThinking';
+import { MarkThinking, markReplyTypography } from '@/components/mark/MarkThinking';
+import { MarkQuizCard, readMarkQuiz } from '@/components/mark/MarkQuizCard';
+import { MarkComposerPill } from '@/components/mark/MarkComposerPill';
+import { studyKindFromContext, studyKindLabels } from '@/lib/handbookStudy';
 import { SkillSheet } from '@/components/mark/SkillSheet';
-import type { CaseSetup } from '@/lib/caseGenerator';
 import { MarkHistorySheet } from '@/components/mark/MarkHistorySheet';
 import { ApiError } from '@/lib/api';
 import { usePurchaseState } from '@/hooks/usePurchases';
@@ -54,7 +63,8 @@ import {
 type Pending = MarkMessage & { pending: 'sending' | 'failed' | 'local' };
 
 /** How far off the end still counts as being at it, before the thread stops following itself. */
-const AT_BOTTOM = 60;
+const AT_BOTTOM = 100;
+
 
 /** Appends stored messages, skipping any already held — a reload can race a save in flight. */
 function merge(current: MarkMessage[], arriving: MarkMessage[]): MarkMessage[] {
@@ -80,6 +90,9 @@ export type MarkChatProps = {
   autoVoice?: string;
   /** A question asked before the thread existed, delivered as its first turn. */
   seed?: string;
+  quiz?: string;
+  /** An editable question brought in by a chat link. */
+  initialDraft?: string;
   /** False when the text comes from somewhere else, such as the tab bar's search field. */
   composer?: boolean;
   /** False when the host screen already owns the bar — two hooks cannot write the same one. */
@@ -91,23 +104,28 @@ export type MarkChatProps = {
 /**
  * One conversation, whatever it is being held in and wherever it is being held.
  *
- * The skill and the mode are chosen before a thread reaches this: by the Mark tab, by history,
- * by the mic on another screen. A skill that opens has spoken by the time it arrives, so the
- * first bubble is his.
+ * The thread keeps its skill while the user types, records a message, or starts a call.
  *
  * Everything a conversation can be lives here — turns typed and spoken, the call over the top of
  * them, the history behind the corner of the header, the vitals and actions of a simulated
  * patient — which is why it is a component and not a screen: the tab is the same conversation
  * before it has started, and it would otherwise have to build all of it a second time.
  */
-export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkChat({
+export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkChat(props, handle) {
+  return <BottomScrollEdgeProvider><MarkChatContent {...props} ref={handle} /></BottomScrollEdgeProvider>;
+});
+
+const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkChatContent({
   conversationId,
   autoVoice,
   seed,
+  quiz,
+  initialDraft = '',
   composer = true,
   header = true,
   empty,
 }, handle) {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const g = createGlobalStyles(colors);
@@ -117,24 +135,26 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const creditLimit = noMessages && noVoice ? 'both' : noMessages ? 'messages' : noVoice ? 'voice' : null;
 
   const [conversation, setConversation] = useState<MarkConversation | null>(null);
+  const caseTimerEndsAt = conversation ? conversationStorage.getNumber(conversationKey(caseTimerKey(conversation.id))) : undefined;
   const [messages, setMessages] = useState<MarkMessage[]>([]);
-  const [draft, setDraft] = useState('');
-  const mode = useConversationPreferences(state => state.mode);
-  const effective = resolveMode(mode, conversation?.skill);
-  const activeMode = useRef(mode);
-  activeMode.current = mode;
+  const [draft, setDraft] = useState(initialDraft);
+  const canType = conversation?.skill?.supports_text ?? true;
+  const canUseVoice = conversation?.skill?.supports_voice ?? true;
   const activeScreen = useRef(true);
-  const speech = useDeviceSpeech({ mode, conversationId: conversation?.id, language,
-    onText: text => submit(text, 'voice'), onError: message => setError(message) });
-  const speechNow = useRef(speech);
-  speechNow.current = speech;
-  const changeDraft = (text: string) => {
+  const changeDraft = useCallback((text: string) => {
     setDraft(text);
     if (threadId.current) conversationStorage.set(conversationKey(`draft:${threadId.current}`), text);
-  };
+  }, []);
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dictation = useVoiceNote({
+    onText: (text, sendNow) => {
+      if (!sendNow || !submit(text, 'voice')) changeDraft([draft.trim(), text].filter(Boolean).join(' '));
+    },
+    onError: setError,
+  });
+  const cancelRecording = dictation.cancel;
 
   /**
    * Mark's turns are revealed as they land; a thread you are re-opening is not. Lena draws the
@@ -154,13 +174,16 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const registerDrain = useCallback((drain: (() => Promise<void>) | null) => { drainCall.current = drain; }, []);
   const [calling, setCalling] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [hintOpen, setHintOpen] = useState(false);
 
   /** What Mark can be, for the sheet behind the plus in the composer. */
   const [skills, setSkills] = useState<MarkSkill[]>([]);
   const [skillsOpen, setSkillsOpen] = useState(false);
+  const [composerDetails, setComposerDetails] = useState<{ title: string; description: string } | null>(null);
   const [symptomsOpen, setSymptomsOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [starting, setStarting] = useState(false);
+  const openingThread = useRef(false);
 
   /**
    * The bar, for the keyboard rather than for the text.
@@ -170,7 +193,7 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    * it, with the title showing above the keys and the skills themselves unreachable.
    */
   const bar = useRef<MarkComposerHandle>(null);
-  /** True when the skill being started is a spoken one, so the keyboard stays down for the call. */
+  /** Keep the keyboard down when the selected skill only accepts speech. */
   const spokenSkill = useRef(false);
 
   const openSkills = useCallback(() => {
@@ -191,8 +214,18 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     setHistoryOpen(true);
   }, []);
 
+  const openHint = useCallback(() => {
+    bar.current?.blur();
+    setHintOpen(true);
+  }, []);
+
   /** Typing grows the thread a character at a time, so the list has to follow it down. */
-  const scroller = useRef<ScrollViewInstance>(null);
+  const scroller = useRef<KeyboardChatScrollViewRef>(null);
+  const edgeRef = useBottomScrollEdgeRef();
+  const scrollRef = useCallback((node: KeyboardChatScrollViewRef | null) => {
+    scroller.current = node;
+    if (composer) edgeRef?.(node);
+  }, [composer, edgeRef]);
 
   /**
    * What following has to know first: how tall the list is, how tall the thread in it is, and
@@ -203,38 +236,41 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const viewport = useRef(0);
   const content = useRef(0);
   const atBottom = useRef(true);
+  const dragging = useRef(false);
 
   /**
-   * The bottom bar measures itself and the thread ends with a gap that size, so the last turn
-   * clears it — and the gap grows with the keyboard, because the bar rises with it.
+   * Reserve space for the composer. The chat scroll view adds the keyboard inset as it moves.
    */
   const [barHeight, setBarHeight] = useState(0);
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
-  const tail = useAnimatedStyle(() => ({
-    height: barHeight + Math.max(insets.bottom, keyboard.value) + 12,
-  }));
+  const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
+  const usesNativeHeader = useNativeIOSHeadersActive();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const getKeyboardSpace = useCallback(() => Math.max(0, Math.abs(keyboardHeight.get()) - insets.bottom), [keyboardHeight, insets.bottom]);
 
   /**
    * The open thread's id, held where a callback can read it without naming it as a dependency —
    * a send or a save that re-created itself on every message would be a new function mid-flight.
    */
   const threadId = useRef<number | null>(null);
-  const conversationNow = useRef(conversation);
-  conversationNow.current = conversation;
-  useEffect(() => { setCalling(false); setError(null); speechNow.current.stop(); }, [mode]);
   useFocusEffect(useCallback(() => {
     activeScreen.current = true;
-    return () => { activeScreen.current = false; setCalling(false); speechNow.current.stop(); };
-  }, []));
+    return () => { activeScreen.current = false; setCalling(false); cancelRecording(); };
+  }, [cancelRecording]));
   useEffect(() => {
+    let wasInBackground = false;
     const listener = AppState.addEventListener('change', state => {
-      activeScreen.current = state === 'active';
-      if (state !== 'active') { setCalling(false); speechNow.current.stop(); }
-      else if (threadId.current) void reload(threadId.current);
+      if (state === 'background') {
+        wasInBackground = true;
+        setCalling(false);
+        cancelRecording();
+      } else if (state === 'active' && wasInBackground) {
+        wasInBackground = false;
+        if (activeScreen.current && threadId.current) void reload(threadId.current);
+      }
     });
     return () => listener.remove();
-  }, []);
+  }, [cancelRecording]);
 
 
   /**
@@ -270,9 +306,9 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
       setPending(Mark.pending().filter(entry => entry.conversation_id === id).map(entry => ({
         id: nextPendingId.current--, conversation_id: id, body: String(entry.payload.body),
         role: entry.payload.role === 'assistant' ? 'assistant' : 'user',
-        modality: entry.path === '/messages' ? resolveMode(entry.payload.mode as ConversationMode).input : 'voice',
+        modality: entry.path !== '/messages' || entry.payload.modality === 'voice' ? 'voice' : 'text',
         sent_at: new Date().toISOString(), pending: 'failed',
-        meta: { turn_id: entry.key, mode: entry.payload.mode, transcript: entry.path !== '/messages', item_id: entry.key },
+        meta: { turn_id: entry.key, transcript: entry.path !== '/messages', item_id: entry.key, quiz_question: entry.payload.quiz_question === true },
       })));
 
     } catch (e) {
@@ -282,8 +318,10 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
 
   useEffect(() => {
     if (!conversationId) return;
+    cancelRecording();
+    setCalling(false);
     void reload(Number(conversationId));
-  }, [conversationId, reload]);
+  }, [cancelRecording, conversationId, reload]);
 
   useEffect(() => { threadId.current = conversation?.id ?? null; }, [conversation]);
 
@@ -298,9 +336,8 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   }, [reload]));
 
   /**
-   * Puts a bubble in the thread straight away and hands it back so it can be delivered. A
-   * `local` one is not going anywhere: examine and investigations read the case on this device
-   * and have no endpoint behind them, so those findings are on screen and nowhere else.
+   * Puts a bubble in the thread straight away and hands it back so it can be delivered.
+   * A local note, such as a case hint, is displayed in the chat without sending it to the patient.
    */
   const queue = useCallback((
     role: MarkMessage['role'],
@@ -317,12 +354,11 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
       role,
       body,
       modality,
-      meta: { turn_id: randomUUID(), mode: currentMode(), ...meta },
+      meta: { turn_id: randomUUID(), ...meta },
       sent_at: new Date().toISOString(),
       pending: state,
     };
-    // Everything queued here is something you just did — typed a turn, said one, examined the
-    // patient — so the thread comes back down to it even if you had scrolled up to read.
+    // Follow a queued turn or note even when the user has scrolled up to read.
     atBottom.current = true;
     setPending(current => [...current, bubble]);
 
@@ -334,25 +370,27 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    * together: dropping the bubble a render before the saved message lands leaves a frame where
    * the turn is in neither list, and the thread shrinks by a bubble and springs back.
    */
+  const quizSending = useRef(false);
   const deliver = useCallback(async (bubble: Pending) => {
     // The thread comes off the bubble rather than out of state: a question queued in the same
     // breath as the thread opening would otherwise be posted to whatever was open before.
     if (!bubble.conversation_id) return;
+    const quizQuestion = bubble.meta?.quiz_question === true;
+    if (quizQuestion) quizSending.current = true;
     setPending(current => current.map(m => (m.id === bubble.id ? { ...m, pending: 'sending' } : m)));
     setBusy(true);
     try {
-      const requestMode = bubble.meta?.mode as ConversationMode ?? currentMode();
-      const { sent, reply, opening } = await Mark.send(bubble.conversation_id, bubble.body, bubble.modality, bubble.meta?.turn_id as string, requestMode);
+      const { sent, reply, opening } = await Mark.send(bubble.conversation_id, bubble.body, bubble.modality, bubble.meta?.turn_id as string, quizQuestion);
       setPending(current => current.filter(m => m.id !== bubble.id));
       if (threadId.current === bubble.conversation_id) {
         setMessages(current => merge(current, [...(opening ? [opening] : []), sent, reply]));
-        if (activeScreen.current && activeMode.current === requestMode && resolveMode(requestMode, conversationNow.current?.skill).output === 'voice') void speechNow.current.speak(reply.body);
       }
       setError(null);
     } catch (e) {
       setError((e as ApiError).message);
       setPending(current => current.map(m => (m.id === bubble.id ? { ...m, pending: 'failed' } : m)));
     } finally {
+      if (quizQuestion) quizSending.current = false;
       setBusy(false);
     }
   }, []);
@@ -389,10 +427,11 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    * A thread, from wherever it came: the skills sheet here, or a host screen that opened one.
    * Everything it says is new, so it types, and a spoken one arrives with its line already open.
    */
-  const adopt = useCallback((thread: MarkConversation, options?: { seed?: string; call?: boolean }) => {
+  const adopt = useCallback((thread: MarkConversation, options?: { seed?: string; call?: boolean; seedModality?: Modality; draft?: string }) => {
     loadVersion.current++;
     threadId.current = thread.id;
-    setDraft(conversationStorage.getString(conversationKey(`draft:${thread.id}`)) ?? '');
+    if (options?.draft) changeDraft(options.draft);
+    else setDraft(conversationStorage.getString(conversationKey(`draft:${thread.id}`)) ?? '');
     setConversation(thread);
     seen.current = new Set();
     atBottom.current = true;
@@ -400,79 +439,88 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     setPending([]);
     setError(null);
     setOpened(Boolean(options?.call));
-    setCalling(Boolean(options?.call) && currentMode() === 'high_quality_voice');
-    const opening = thread.messages?.at(-1);
-    if (opening && currentMode() !== 'high_quality_voice' && resolveMode(currentMode(), thread.skill).output === 'voice') void speechNow.current.speak(opening.body);
-    if (options?.seed && currentMode() !== 'high_quality_voice') void deliver(queue('user', options.seed, thread.modality, 'sending', thread.id));
-  }, [deliver, queue]);
+    setCalling(Boolean(options?.call) && activeScreen.current && AppState.currentState !== 'background');
+    if (options?.seed) void deliver(queue('user', options.seed, options.seedModality ?? 'text', 'sending', thread.id));
+  }, [changeDraft, deliver, queue]);
 
   useEffect(() => {
     Mark.skills().then(setSkills).catch((e: ApiError) => setError(e.message));
   }, []);
 
   /**
-   * Send setup choices once. The server selects and saves the case, and returns its display data.
+   * Open a thread when a role is selected or the first message or call starts.
    */
   const startSkill = useCallback(async (
     /** The skill's key rather than the row: the first thing typed opens a consultation whether
         or not the catalogue has finished loading. */
     key: string,
     modality: Modality,
-    setup?: CaseSetup,
     seed?: string,
+    callDraft?: string,
   ) => {
-    if (starting) return;
+    if (openingThread.current) return;
+    openingThread.current = true;
     setStarting(true);
     setError(null);
     try {
-      const thread = await Mark.startConversation(key, modality, undefined, undefined, undefined, setup);
-      adopt(thread, { seed, call: modality === 'voice' });
+      const thread = await Mark.startConversation(key, modality);
+      adopt(thread, { seed, call: callDraft !== undefined, seedModality: modality, draft: callDraft });
     } catch (e) {
       setError((e as ApiError).message);
+      if (seed) setDraft(existing => [existing.trim(), seed].filter(Boolean).join(' '));
     } finally {
+      openingThread.current = false;
       setStarting(false);
     }
-  }, [adopt, starting, t]);
+  }, [adopt]);
 
   /**
    * A turn, however it was made: typed into the box or said into the microphone. Both end up
    * here because they are the same thing by the time they have words — the skill, the thread and
    * the answer do not care which one it was.
    */
-  const submit = useCallback((body: string, modality: Modality) => {
-    if (!body || busy || starting || noMessages || !effective.compatible || effective.realtime || pending.some(item => item.pending !== 'local')) return;
+  const submit = useCallback((body: string, modality: Modality, quizQuestion = false) => {
+    const accepts = modality === 'voice' ? canUseVoice : canType;
+    if (!body || busy || quizSending.current || openingThread.current || calling || noMessages || !accepts || pending.some(item => item.pending !== 'local')) return false;
     if (conversation) {
-      void deliver(queue('user', body, modality));
+      void deliver(queue('user', body, modality, 'sending', conversation.id, quizQuestion ? { quiz_question: true } : null));
 
-      return;
+      return true;
     }
     // Nothing open yet: what you said opens a consultation and becomes its first turn, so the
     // empty chat does not make you pick something before it will listen.
-    void startSkill('consultant', modality, undefined, body);
-  }, [busy, conversation, deliver, queue, startSkill, starting, mode, pending]);
+    void startSkill('consultant', modality, body);
+    return true;
+  }, [busy, calling, canType, canUseVoice, conversation, deliver, noMessages, queue, startSkill, pending]);
 
   const send = useCallback(() => {
-    const body = draft.trim();
-    if (!body || busy || starting || pending.some(item => item.pending !== 'local')) return;
-    // The box empties as the bubble appears. Holding the text until the server answers is the
-    // same wait in a different place.
-    changeDraft('');
-    submit(body, 'text');
-  }, [conversation, draft, submit, busy, starting, pending]);
+    if (submit(draft.trim(), canType ? 'text' : 'voice')) changeDraft('');
+  }, [canType, changeDraft, draft, submit]);
 
   // The server stores one case per conversation, including when reopened from history.
   const patient = conversation?.patient ?? null;
-
-  const examine = useCallback(() => {
-    const finding = patient?.source.physicalExamFindings.find(item => item.isAbnormal)
-      ?? patient?.source.physicalExamFindings[0];
-    if (finding) queue('system', finding.system + ': ' + finding.findings, 'text', 'local');
-  }, [patient, queue]);
-
-  const investigate = useCallback(() => {
-    const test = patient?.source.investigations[0] as { name?: string; result?: string } | undefined;
-    if (test) queue('system', (test.name ?? 'Result') + ': ' + (test.result ?? '-'), 'text', 'local');
-  }, [patient, queue]);
+  const activeSkill = conversation?.skill ?? skills.find(skill => skill.id === conversation?.mark_skill_id);
+  const skillLabel = patient ? t('sim.symptoms') : conversation?.is_practice ? t('sim.practiceDetails') : (activeSkill?.name ?? t('ai.title'));
+  const openComposerDetails = (title: string, description: string) => {
+    bar.current?.blur();
+    setComposerDetails({ title, description });
+  };
+  const openSkillDetails = () => {
+    if (!conversation) {
+      openSkills();
+      return;
+    }
+    if (!patient && !conversation.is_practice) {
+      openComposerDetails(skillLabel, activeSkill?.description?.trim() || t('ai.activeSkillDescription'));
+      return;
+    }
+    bar.current?.blur();
+    if (patient) setSymptomsOpen(true);
+    else setPracticeOpen(true);
+  };
+  const hintsEnabled = (patient || conversation?.is_practice) && conversation && conversationStorage.getBoolean(caseHintsKey(conversation.id));
+  const startOption = conversation ? conversationStorage.getString(caseStartOptionKey(conversation.id)) : undefined;
+  const caseDifficulty = startOption === 'easy' || startOption === 'medium' || startOption === 'hard' ? startOption : undefined;
 
   /**
    * A question typed into the tab's search field before this thread existed. It is delivered
@@ -481,20 +529,28 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const seeded = useRef(false);
   useEffect(() => {
     if (!seed || seeded.current || !conversation) return;
+    if (quiz === '1') {
+      if (messages.some(message => message.meta?.quiz_question === true) || pending.some(message => message.meta?.quiz_question === true)) {
+        seeded.current = true;
+      } else if (canType && submit(seed, 'text', true)) {
+        seeded.current = true;
+      }
+      return;
+    }
     seeded.current = true;
-    if (!effective.realtime && effective.input === 'text') void deliver(queue('user', seed, 'text'));
-  }, [conversation, deliver, queue, seed]);
+    if (canType) submit(seed, 'text');
+  }, [canType, conversation, messages, pending, quiz, seed, submit]);
 
   useImperativeHandle(handle, () => ({
     open: (thread, options) => adopt(thread, options),
     send: text => {
       const body = text.trim();
-      if (body && conversation && !effective.realtime && effective.input === 'text') submit(body, 'text');
+      if (body && conversation && dictation.state === 'idle') submit(body, 'text');
     },
     reset: () => {
       loadVersion.current++;
       threadId.current = null;
-      speechNow.current.stop();
+      cancelRecording();
       setConversation(null);
       setMessages([]);
       setPending([]);
@@ -502,7 +558,7 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
       setOpened(false);
       setError(null);
     },
-  }), [adopt, conversation, deliver, queue]);
+  }), [adopt, cancelRecording, conversation, dictation.state, submit]);
 
   const retry = useCallback((bubble: Pending) => {
     // A spoken turn was answered inside the call already; sending it again would ask Mark for a
@@ -513,15 +569,13 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
 
   /** The call opens over the thread, and its bar closes it. Nothing navigates away any more. */
   const talk = useCallback(() => {
-    if (!effective.compatible || busy || noVoice || pending.some(item => item.pending !== 'local')) return;
-    if (effective.realtime && conversation) setCalling(true);
-    else if (effective.input === 'voice') void speech.start();
-  }, [conversation, mode, busy, speech, pending]);
+    if (!canUseVoice || busy || starting || calling || noVoice || dictation.state !== 'idle' || pending.some(item => item.pending !== 'local')) return;
+    bar.current?.blur();
+    if (conversation) setCalling(true);
+    else void startSkill('consultant', 'voice', undefined, draft);
+  }, [busy, calling, canUseVoice, conversation, dictation.state, draft, noVoice, pending, startSkill, starting]);
 
-  /**
-   * A voice thread opens talking. Nobody picks Diktafon in order to then be asked whether they
-   * would like to speak.
-   */
+  /** A route that explicitly asked to start a live call only does so once. */
   const [opened, setOpened] = useState(false);
 
   const intro = useMemo(() => introFor(conversation?.skill, language), [conversation?.skill, language]);
@@ -536,7 +590,10 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const thread = useMemo(() => [...messages, ...pending.filter(message => message.conversation_id === conversation?.id)], [messages, pending, conversation?.id]);
 
   const latest = messages[messages.length - 1];
-  const landing = latest && latest.role !== 'user' && !seen.current.has(latest.id) ? latest.id : null;
+  const latestQuiz = messages.filter(message => message.role === 'assistant' && message.meta?.quiz).at(-1);
+  const studyKind = studyKindFromContext(conversation?.context) ?? readMarkQuiz(latestQuiz?.meta?.quiz)?.kind;
+  const studyLabel = studyKind ? t(studyKindLabels[studyKind]) : undefined;
+  const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !seen.current.has(latest.id) ? latest.id : null;
   const typing = landing ?? typingId;
 
   useEffect(() => {
@@ -545,36 +602,22 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   }, [landing, messages]);
 
   const follow = useCallback(() => {
-    // Only inside a thread: the skill picker is a list you scroll yourself, not a conversation.
-    if (!conversation) return;
-    // Nothing is known about the list until it has been laid out, and the content size can
-    // arrive first.
-    if (!viewport.current) return;
-    /**
-     * A thread that fits has nowhere to go — and scrolling it anyway is not the no-op it looks
-     * like. `scrollToEnd` asks for `content - height`, clamped at zero, while a list the bar is
-     * insetting rests at minus the bar's height; zero is therefore a bar's height further down
-     * than where the thread belongs. That is what put the opening line behind the header, and
-     * what shunted the whole thread every time the composer grew by a line, because the gap at
-     * the end of the thread grows with it and every growth is a content size change.
-     */
-    if (content.current <= viewport.current) return;
-    // Someone reading further up is not waiting to be dragged back down.
-    if (!atBottom.current) return;
-    scroller.current?.scrollToEnd({ animated: false });
-  }, [conversation]);
+    if (!conversation || !viewport.current || !atBottom.current) return;
+    // Under the transparent header, a short thread rests at a negative content offset.
+    const restingOffset = usesNativeHeader ? -headerHeight : 0;
+    const endOffset = content.current - viewport.current + getKeyboardSpace();
+    if (endOffset <= restingOffset) return;
+    scroller.current?.scrollTo({ y: endOffset, animated: false });
+  }, [conversation, getKeyboardSpace, headerHeight, usesNativeHeader]);
+  useEffect(() => navigation.addListener('transitionEnd', follow), [navigation, follow]);
   useEffect(() => {
     // Only `autoVoice` opens the line: whoever started the thread says so when they hand it
     // over. A thread picked out of history is being read, not resumed, and placing a call over
     // it is a session — and a bill — nobody asked for.
-    if (!conversation || mode !== 'high_quality_voice' || opened || autoVoice !== '1') return;
+    if (!conversation || opened || autoVoice !== '1') return;
     setOpened(true);
     talk();
-  }, [autoVoice, conversation, opened, talk, mode]);
-
-  // Only for the inset below: the bar itself is a child, so that a host with its own header can
-  // simply not mount it.
-  const usesNativeHeader = useNativeIOSHeadersActive();
+  }, [autoVoice, conversation, opened, talk]);
 
   const styles = StyleSheet.create({
     error: { color: colors.red, fontSize: 13.5 },
@@ -594,7 +637,7 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
      */
     answer: { alignSelf: 'stretch', maxWidth: '100%' },
     /** Without a bubble the only thing separating a turn from the answer to it is air. */
-    turn: { marginTop: 14 },
+    turn: { marginTop: 6 },
     aside: {
       alignSelf: 'center', maxWidth: '94%', backgroundColor: 'transparent',
       borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator,
@@ -605,14 +648,18 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     unsent: { color: colors.red, fontSize: 11, fontWeight: '700', marginTop: 4 },
     mineText: { color: '#FFFFFF', fontSize: 16.5 },
     // A line with the width of the screen behind it can afford the size a bubble could not.
-    hisText: { color: colors.text, fontSize: 17.5, lineHeight: 26 },
+    hisText: { color: colors.text, ...markReplyTypography },
   });
 
   return (
     <View style={g.screen}>
-      {header ? <ChatHeader onHistory={openHistory} patientName={patient ? `${patient.name}, ${patient.age}` : undefined} practiceTitle={conversation?.is_practice ? (conversation.title ?? t('sim.practiceDetails')) : undefined} /> : null}
-      <ScrollView
-        ref={scroller}
+      {header ? <ChatHeader onHistory={openHistory} onHint={hintsEnabled ? openHint : undefined} patientName={patient ? `${patient.name}, ${patient.age}` : undefined} practiceTitle={conversation?.is_practice ? (conversation.title ?? t('sim.practiceDetails')) : undefined} /> : null}
+      <KeyboardChatScrollView
+        ref={scrollRef}
+        keyboardLiftBehavior="whenAtEnd"
+        offset={insets.bottom}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onLayout={event => {
           viewport.current = event.nativeEvent.layout.height;
           follow();
@@ -621,20 +668,22 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           content.current = height;
           follow();
         }}
-        onScroll={event => {
-          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-          content.current = contentSize.height;
-          viewport.current = layoutMeasurement.height;
-          // A thread is at the bottom while its last turn is on screen, not only when the offset
-          // is exact: the gap at the end of it is the bar's height, so an answer landing while
-          // you are a few points short of the end should still bring itself into view.
-          atBottom.current
-            = contentOffset.y >= contentSize.height - layoutMeasurement.height - AT_BOTTOM;
+        onScrollBeginDrag={() => { dragging.current = true; }}
+        onScrollEndDrag={({ nativeEvent }) => {
+          if (!nativeEvent.velocity || Math.abs(nativeEvent.velocity.y) < 0.01) dragging.current = false;
+        }}
+        onMomentumScrollEnd={() => { dragging.current = false; }}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          if (!dragging.current) return;
+          atBottom.current = contentOffset.y >= contentSize.height - layoutMeasurement.height + getKeyboardSpace() - AT_BOTTOM;
         }}
         scrollEventThrottle={16}
         // Only the native bar insets the content under itself; the fallback one takes real room.
         contentInsetAdjustmentBehavior={usesNativeHeader ? 'automatic' : 'never'}
-        contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 860, alignSelf: 'center' }}
+        contentContainerStyle={{
+          padding: 20, paddingBottom: barHeight + insets.bottom + 12,
+          gap: 22, width: '100%', maxWidth: 860, alignSelf: 'center',
+        }}
       >
         {error && !composer ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
@@ -649,14 +698,26 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
               <TypingText text={intro} style={styles.empty} />
             ) : null}
             {thread.map((message, index) => {
+              const card = message.role === 'assistant' ? readMarkQuiz(message.meta?.quiz) : null;
+              if (card) {
+                return (
+                  <MarkQuizCard
+                    key={message.id}
+                    messageId={message.id}
+                    quiz={card}
+                    busy={pending.some(turn => turn.pending === 'sending' && turn.meta?.quiz_question === true)}
+                    disabled={busy || noMessages || calling || pending.some(turn => turn.pending !== 'local')}
+                    onNext={message.id === latestQuiz?.id ? () => submit(t(studyKind === 'flashcards' ? 'flashcards.nextCard' : 'quiz.next'), 'text', true) : undefined}
+                  />
+                );
+              }
               // You wrote your own turns, so there is nothing left to reveal about them.
               const mine = message.role === 'user';
               // A finding is not a turn. It is what you saw, so it sits down the middle.
               const aside = message.role === 'system';
               const state = 'pending' in message ? message.pending : null;
-              // Who spoke before this, so a change of speaker can be given room.
               const before = thread[index - 1];
-              const turned = Boolean(before) && before.role !== message.role;
+              const startsTurn = mine && before && before.role !== 'user';
 
               return (
                 <Pressable
@@ -667,7 +728,7 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
                   style={[
                     aside || mine ? styles.bubble : styles.answer,
                     aside ? styles.aside : mine ? styles.mine : null,
-                    turned ? styles.turn : null,
+                    startsTurn ? styles.turn : null,
                     state === 'sending' ? styles.sending : null,
                     state === 'failed' ? styles.failed : null,
                   ]}
@@ -701,42 +762,64 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
             two people talking. */}
         {(busy || starting) && !calling ? <MarkThinking skill={conversation?.skill?.name} /> : null}
 
-        <Animated.View style={tail} />
-      </ScrollView>
+      </KeyboardChatScrollView>
 
       {/* Everything that belongs at the bottom travels together: the patient's vitals, the
           live call, and the bar you write in. It is here before there is a conversation too —
           the first thing typed is what opens one. */}
       {composer ? (
         <MarkComposer
-          value={effective.input === 'text' ? draft : ''}
+          value={draft}
           onChangeText={changeDraft}
-          allowText={effective.input === 'text' && effective.compatible && (!conversationId || Boolean(conversation))}
+          allowText={(canType || Boolean(draft)) && (!conversationId || Boolean(conversation))}
+          dictation={canUseVoice && !noMessages && !calling ? {
+            ...dictation,
+            start: () => { bar.current?.blur(); setError(null); dictation.start(); },
+          } : undefined}
           onSend={send}
           onTalk={talk}
           ref={bar}
           onSkills={patient ? () => setSymptomsOpen(true) : conversation?.is_practice ? () => setPracticeOpen(true) : openSkills}
-          skillLabel={patient ? t('sim.symptoms') : conversation?.is_practice ? t('sim.practiceDetails') : (conversation?.skill?.name ?? t('ai.title'))}
+          onSkillDetails={openSkillDetails}
+          skillLabel={skillLabel}
+          modePills={studyKind || caseTimerEndsAt || startOption === 'quick' || caseDifficulty ? (
+            <>
+              {studyKind && studyLabel ? (
+                <MarkComposerPill label={studyLabel} onPress={() => openComposerDetails(studyLabel, t(`quiz.modeDetails.${studyKind}`))} />
+              ) : null}
+              {caseTimerEndsAt ? (
+                <CaseTimer key={caseTimerEndsAt} endsAt={caseTimerEndsAt} onDetails={() => openComposerDetails(t('setup.timer'), t('setup.timerDescription'))} />
+              ) : null}
+              {startOption === 'quick' ? (
+                <MarkComposerPill label={t('setup.quickStart')} onPress={() => openComposerDetails(t('setup.quickStart'), t('setup.quickStartDescription'))} />
+              ) : null}
+              {caseDifficulty ? (
+                <MarkComposerPill label={t(`setup.${caseDifficulty}`)} onPress={() => openComposerDetails(t(`setup.${caseDifficulty}`), t(`setup.difficultyDetails.${caseDifficulty}`))} />
+              ) : null}
+            </>
+          ) : undefined}
           busy={busy || starting || Boolean(conversationId && !conversation)}
-          disabled={!effective.compatible || noMessages || pending.some(item => item.pending !== 'local')}
-          canSpeak={effective.compatible && effective.input === 'voice' && !noVoice && !calling && !speech.listening}
+          disabled={calling || pending.some(item => item.pending !== 'local')}
+          canSend={!noMessages}
+          canSpeak={canUseVoice && !noVoice && !calling}
           onHeight={setBarHeight}
           above={
             <>
               {creditLimit ? <CreditLimitNotice kind={creditLimit} /> : null}
               {error ? <Text accessibilityRole="alert" style={[styles.error, { paddingHorizontal: 12, paddingBottom: 8 }]}>{error}</Text> : null}
-              {!patient && !conversation?.is_practice ? <ModePicker skill={conversation?.skill} disabled={busy} beforeChange={async () => { speech.stop(); await drainCall.current?.(); if (conversation) { await Mark.flushTranscripts(conversation.id); await reload(conversation.id); } setCalling(false); }} /> : null}
-              {effective.input === 'voice' && !calling && !speech.listening && !speech.speaking ? <Text style={{ color: colors.muted, paddingHorizontal: 12, paddingBottom: 8 }}>Tap the microphone to speak.</Text> : null}
-              {!effective.realtime && effective.output === 'voice' && !speech.listening && !speech.speaking && messages.some(message => message.role === 'assistant') ? <ChatAction title="Hear last reply" onPress={() => { const reply = [...messages].reverse().find(message => message.role === 'assistant'); if (reply) void speech.speak(reply.body); }} /> : null}
-              {speech.listening || speech.speaking ? <ChatAction title={speech.listening ? 'Stop listening' : 'Stop playback'} onPress={speech.stop} /> : null}
-              {conversation && calling && effective.realtime && effective.compatible ? (
+              {conversation && calling ? (
                 <MarkCallBar
-                  key={`${conversation.id}:${mode}`}
+                  key={conversation.id}
                   conversationId={conversation.id}
                   practice={conversation.is_practice}
                   onDrainReady={registerDrain}
                   onTurn={(role, text, itemId) => spoken(conversation.id, role, text, itemId)}
-                  onClose={() => setCalling(false)}
+                  onClose={callError => {
+                    if (threadId.current !== conversation.id) return;
+                    setCalling(false);
+                    if (callError) setError(callError);
+                    else if (pending.some(turn => turn.pending === 'failed')) void reload(conversation.id);
+                  }}
                 />
               ) : null}
             </>
@@ -756,13 +839,27 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         starting={starting}
       />
 
+      <CustomBottomSheet
+        open={Boolean(composerDetails && conversation)}
+        onClose={() => setComposerDetails(null)}
+        title={composerDetails?.title}
+        scrollable
+        snapPoints={CONTENT_SNAP_POINTS}
+        cornerRadius={32}
+      >
+        <Text style={{ color: colors.secondaryText, fontSize: 15, lineHeight: 22 }}>
+          {composerDetails?.description}
+        </Text>
+        <SheetContentFooter>
+          <AppButton label={t('common.ok')} onPress={() => setComposerDetails(null)} full glass rounded />
+        </SheetContentFooter>
+      </CustomBottomSheet>
+
       {patient ? (
         <SymptomsSheet
           open={symptomsOpen}
           onClose={() => setSymptomsOpen(false)}
           patient={patient}
-          onExamine={examine}
-          onInvestigate={investigate}
         />
       ) : null}
 
@@ -774,11 +871,21 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           workflowName={conversation.title}
           finishDisabled={busy || starting || pending.some(item => item.pending !== 'local')}
           onFinish={async () => {
-            speech.stop();
+            cancelRecording();
             await drainCall.current?.();
             setCalling(false);
             await Practice.finish(conversation.id);
           }}
+        />
+      ) : null}
+
+      {hintOpen && hintsEnabled && conversation ? (
+        <CaseHintSheet
+          key={conversation.id}
+          practice={Boolean(conversation.is_practice)}
+          userTurns={thread.filter(message => message.role === 'user').length}
+          onActivate={hint => queue('system', hint, 'text', 'local', conversation.id)}
+          onClose={() => setHintOpen(false)}
         />
       ) : null}
 
@@ -789,7 +896,7 @@ export const MarkChat = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         onSelect={id => {
           // The line was opened on the thread being left, so switching threads ends the call.
           setCalling(false);
-          speech.stop();
+          cancelRecording();
           void reload(id);
         }}
       />
@@ -834,42 +941,33 @@ function Hugging({ body, style }: { body: string; style: StyleProp<TextStyle> })
  * the Mark tab has one — must not have a second `useScreenHeader` writing over its options, and
  * a hook cannot be skipped while a child can simply not be mounted.
  */
-function ChatHeader({ onHistory, patientName, practiceTitle }: { onHistory: () => void; patientName?: string | null; practiceTitle?: string | null }) {
+function ChatHeader({ onHistory, onHint, patientName, practiceTitle }: {
+  onHistory: () => void;
+  onHint?: () => void;
+  patientName?: string | null;
+  practiceTitle?: string | null;
+}) {
   const { colors } = useTheme();
   const { t } = useLanguage();
 
   const title = patientName ?? practiceTitle ?? t('ai.title');
+  const hintAction = onHint ? { accessibilityLabel: t('sim.hintTitle'), onPress: onHint } : undefined;
 
   /**
-   * The button goes through the app's own header plumbing rather than `headerRight`: on the
-   * native iOS bar the buttons are real system bar-button items, and a React view handed to
-   * `headerRight` is not one, so it never appears there. Off that path the hook hides the stack
-   * header and the screen draws its own bar — which is why both branches carry the same button.
+   * Use the system's inline title and scroll-edge appearance for the conversation header.
    */
   const usesNativeHeader = useScreenHeader({
     title,
-    right: [{
-      sfSymbol: 'bubble.left.and.bubble.right',
-      accessibilityLabel: t('history.title'),
-      identifier: 'history',
-      onPress: onHistory,
-    }],
-    // A conversation is not a large-title screen: the name belongs in the bar, next to the back
-    // chevron, with the thread starting at the top.
+    right: [
+      { sfSymbol: 'clock.arrow.circlepath', accessibilityLabel: t('history.title'), identifier: 'history', onPress: onHistory },
+      ...(hintAction ? [{ ...hintAction, sfSymbol: 'lightbulb', identifier: 'hint' }] : []),
+    ],
     nativeOptions: {
       headerLargeTitleEnabled: false,
-      /**
-       * The glyph has to come with the title, and a title is the one slot on the native bar that
-       * does take a view — the buttons beside it do not, which is why they go through the items
-       * API instead. If a build ever renders this empty, dropping `headerTitle` puts the plain
-       * string back.
-       */
-      headerTitle: () => (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Sparkles size={17} color={colors.blue} />
-          <Text style={{ color: colors.text, fontSize: 17, fontWeight: '600' }}>{title}</Text>
-        </View>
-      ),
+      headerTransparent: true,
+      headerShadowVisible: false,
+      headerStyle: undefined,
+      headerTitle: undefined,
     },
   });
 
@@ -878,24 +976,15 @@ function ChatHeader({ onHistory, patientName, practiceTitle }: { onHistory: () =
   return (
     <FallbackTabHeader
       title={title}
-      titleIcon={<Sparkles size={17} color={colors.blue} />}
       left={[{
         icon: <ChevronLeft size={21} color={colors.blue} />,
         accessibilityLabel: t('common.cancel'),
         onPress: () => router.back(),
       }]}
-      right={[{
-        icon: <MessageSquare size={21} color={colors.blue} />,
-        accessibilityLabel: t('history.title'),
-        onPress: onHistory,
-      }]}
+      right={[
+        ...(hintAction ? [{ ...hintAction, icon: <Lightbulb size={21} color={colors.blue} /> }] : []),
+        { icon: <History size={21} color={colors.blue} />, accessibilityLabel: t('history.title'), onPress: onHistory },
+      ]}
     />
   );
-}
-
-function ChatAction({ title, onPress }: { title: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ alignSelf: 'flex-start', marginHorizontal: 10, marginBottom: 8, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18, backgroundColor: colors.input, opacity: pressed ? 0.6 : 1 })}>
-    <Text style={{ color: colors.blue, fontSize: 14, fontWeight: '600' }}>{title}</Text>
-  </Pressable>;
 }

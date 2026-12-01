@@ -1,30 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveMode, conversationModes } from '../lib/conversationMode.ts';
 import { createDurableOutbox } from '../lib/durableOutbox.ts';
 
-test('five modes route inputs and replies independently of old conversation modality', () => {
-  assert.deepEqual(conversationModes.map(mode => resolveMode(mode)), [
-    { input: 'voice', output: 'voice', realtime: true, compatible: true },
-    { input: 'voice', output: 'voice', realtime: false, compatible: true },
-    { input: 'voice', output: 'text', realtime: false, compatible: true },
-    { input: 'text', output: 'voice', realtime: false, compatible: true },
-    { input: 'text', output: 'text', realtime: false, compatible: true },
-  ]);
-});
-test('quiet suggestions support both speech engines and dictaphone rejects typed input', () => {
-  const quiet = { supports_voice: true, supports_text: true, reply_modality: 'text' };
-  for (const mode of conversationModes) assert.equal(resolveMode(mode, quiet).output, 'text');
-  const dictaphone = { supports_voice: true, supports_text: false };
-  assert.equal(resolveMode('high_quality_voice', dictaphone).compatible, true);
-  assert.equal(resolveMode('low_quality_voice', dictaphone).compatible, true);
-  assert.equal(resolveMode('text_text', dictaphone).compatible, false);
-});
 const entry = key => ({ key, conversation_id: 1, path: '/messages', payload: { body: key } });
 function storage() {
   const data = new Map();
   return { read: scope => JSON.parse(data.get(scope) ?? '[]'), write: (scope, entries) => data.set(scope, JSON.stringify(entries)) };
 }
+test('a voice note, a call transcript, and a typed message keep their order and payloads in one thread', async () => {
+  const sent = [];
+  const queue = createDurableOutbox(storage(), async item => { sent.push(item); }, () => 'user-1');
+  const note = { ...entry('note'), payload: { body: 'note', modality: 'voice', mode: 'speech_text' } };
+  const call = { ...entry('call'), path: '/mark/realtime/transcript', payload: { body: 'call', role: 'assistant' } };
+  const message = { ...entry('message'), payload: { body: 'message', modality: 'text', mode: 'text_text' } };
+  for (const turn of [note, call, message]) queue.enqueue(turn);
+  await queue.submit(message);
+  assert.deepEqual(sent, [note, call, message]);
+  assert.deepEqual(queue.read(), []);
+});
 test('failed turns survive process restart and replay in order', async () => {
   const disk = storage();
   let fail = true;

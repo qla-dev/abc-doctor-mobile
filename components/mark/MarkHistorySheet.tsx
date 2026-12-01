@@ -90,9 +90,11 @@ export function MarkHistorySheet({ open, onClose, activeId, onSelect }: {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={styles.title}>
-                  {thread.title ?? thread.skill?.name ?? t('ai.title')}
+                  {thread.patient?.name ?? thread.title ?? thread.skill?.name ?? t('ai.title')}
                 </Text>
-                <Text numberOfLines={1} style={styles.meta}>{thread.skill?.name ?? ''}</Text>
+                <Text numberOfLines={1} style={styles.meta}>
+                  {thread.patient ? t('skills.patient_simulator') : thread.skill?.name}
+                </Text>
               </View>
               {/* The clock alone: a list of threads from today does not need the date on each row. */}
               <Text style={styles.time}>{thread.last_message_at?.slice(11, 16) ?? ''}</Text>

@@ -16,8 +16,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 
 const ICON_SIZE = 18;
-const FONT_SIZE = 18;
-const LINE_HEIGHT = 27;
+export const markReplyTypography = { fontSize: 17.5, lineHeight: 26 };
+const LINE_HEIGHT = markReplyTypography.lineHeight;
 
 const PHRASE_MS = 7000;
 const FIRST_MS = 1500;
@@ -60,7 +60,7 @@ function Letter({ letter, index, length, sweep, muted, foreground }: {
     };
   });
   return (
-    <Animated.Text style={[{ fontSize: FONT_SIZE, lineHeight: LINE_HEIGHT }, style]}>
+    <Animated.Text style={[markReplyTypography, style]}>
       {letter}
     </Animated.Text>
   );

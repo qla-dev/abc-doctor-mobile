@@ -7,8 +7,9 @@ import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 /**
  * Glass follows the app preference; standard mode uses an opaque surface with the same shape.
  */
-export function GlassPanel({ children, style, radius = 18 }: {
+export function GlassPanel({ children, style, radius = 18, interactive = false, tintColor, fallbackColor }: {
   children: ReactNode; style?: ViewStyle; radius?: number;
+  interactive?: boolean; tintColor?: string; fallbackColor?: string;
 }) {
   const { colors, resolvedMode } = useTheme();
   const glassActive = useLiquidGlassActive();
@@ -17,7 +18,7 @@ export function GlassPanel({ children, style, radius = 18 }: {
   const shape: ViewStyle = { borderRadius: radius, overflow: 'hidden' };
 
   if (glassActive) {
-    return <GlassView style={[shape, style]} colorScheme={resolvedMode} glassEffectStyle="regular">{children}</GlassView>;
+    return <GlassView style={[shape, style]} colorScheme={resolvedMode} glassEffectStyle="regular" isInteractive={interactive} tintColor={tintColor}>{children}</GlassView>;
   }
-  return <View style={[shape, { backgroundColor: colors.card }, style]}>{children}</View>;
+  return <View style={[shape, { backgroundColor: fallbackColor ?? colors.card }, style]}>{children}</View>;
 }

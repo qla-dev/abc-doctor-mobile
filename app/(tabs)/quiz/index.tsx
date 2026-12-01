@@ -3,8 +3,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useDayControl } from '@/hooks/useDayControl';
-import { CheckCheck, Clock, Crosshair, GraduationCap, Layers, ListChecks, MessageSquareText, MessagesSquare, Settings, Shuffle, Sliders } from 'lucide-react-native';
+import { CheckCheck, Clock, Crosshair, GraduationCap, Layers, ListChecks, MessageSquareText, MessagesSquare, CircleUserRound, Shuffle, Sliders } from 'lucide-react-native';
+import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
@@ -12,11 +12,10 @@ import { AppCard } from '@/components/common/AppCard';
 import { Badge } from '@/components/common/Badge';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { SectionIntro } from '@/components/common/SectionIntro';
-import { StudyStats } from '@/components/common/StudyStats';
 import { ChoiceCards, type Choice } from '@/components/common/ChoiceCards';
-import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { AppButton } from '@/components/common/AppButton';
 import { QUIZ_QUESTIONS_DATA } from '@/data/quizzesData';
+import { DailyChallengeEntry } from '@/components/common/DailyChallengeEntry';
 
 type TestKind = 'flashcards' | 'multiple' | 'truefalse' | 'open';
 
@@ -25,21 +24,16 @@ export default function QuizScreen() {
   const { t } = useLanguage();
 
   const bottomPad = useTabScrollPadding();
-  const day = useDayControl();
+  const leaderboard = useLeaderboardControl();
   const usesNativeHeader = useScreenHeader({ title: t('tabs.tests'),
-    leftText: day.leftText,
+    left: [leaderboard.native],
     right: [
       { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'gearshape', accessibilityLabel: t('common.settings'), identifier: 'settings', onPress: () => router.push('/settings') }],
+      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
   });
   const g = createGlobalStyles(colors);
 
-  /**
-   * A test is two choices, not one: what KIND of question it asks, and how the answer is given.
-   * Both are picked before anything starts, the way the simulator picks its case.
-   */
   const [kind, setKind] = useState<TestKind>('flashcards');
-  const [answerBy, setAnswerBy] = useState<'text' | 'voice'>('text');
 
   const kinds: Choice<TestKind>[] = [
     { value: 'flashcards', label: t('quiz.flashcards'), hint: t('quiz.flashcardsHint'), tone: 'blue',
@@ -61,6 +55,7 @@ export default function QuizScreen() {
   ];
 
   const styles = StyleSheet.create({
+    formatScroller: { marginTop: 2, marginHorizontal: -g.scrollContent.paddingHorizontal },
     modeRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
     iconWrap: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     modeLabel: { color: colors.text, fontSize: 15.5, fontWeight: '700' },
@@ -72,16 +67,14 @@ export default function QuizScreen() {
     <View style={g.screen} collapsable={false}>
       <FallbackTabHeader
         title={t('tabs.tests')}
-        dateLabel={day.dateLabel}
-        onDatePress={day.onDatePress}
-        chooseDateLabel={day.chooseDateLabel}
+        left={[leaderboard.fallback]}
         right={[{
           icon: <MessagesSquare size={21} color={colors.blue} />,
           accessibilityLabel: t('history.title'),
           onPress: () => router.push('/history'),
         }, {
-          icon: <Settings size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.settings'),
+          icon: <CircleUserRound size={21} color={colors.blue} />,
+          accessibilityLabel: t('common.profile'),
           onPress: () => router.push('/settings'),
         }]}
       />
@@ -92,28 +85,22 @@ export default function QuizScreen() {
         contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
         <View style={g.scrollContent}>
           <SectionIntro subtitle={t('quiz.subtitle')} />
-          <StudyStats />
+          <DailyChallengeEntry />
+          <SectionHeader title={t('quiz.chooseType')} />
 
-          <SectionHeader title={t('quiz.kind')} />
-          <ChoiceCards options={kinds} value={kind} onChange={setKind} />
-
-          {/* Only an open question can be spoken — there is nothing to say out loud about
-              picking B over C, so the control appears when it means something. */}
-          {kind === 'open' ? (
-            <>
-              <SectionHeader title={t('quiz.answerBy')} />
-              <SegmentedControl<'text' | 'voice'>
-                value={answerBy}
-                onChange={setAnswerBy}
-                options={[
-                  { value: 'text', label: t('quiz.answerText') },
-                  { value: 'voice', label: t('quiz.answerVoice') },
-                ]}
-              />
-            </>
-          ) : null}
+          <View style={styles.formatScroller}>
+            <ChoiceCards options={kinds} value={kind} onChange={setKind} horizontalPadding={g.scrollContent.paddingHorizontal} singleLineLabels />
+          </View>
 
           <SectionHeader title={t('quiz.start')} />
+          <AppCard onPress={() => router.push({ pathname: '/history', params: { studyKind: kind } })}>
+            <View style={styles.modeRow}>
+              <View style={[styles.iconWrap, { backgroundColor: colors.blue + '22' }]}>
+                {kind === 'flashcards' ? <Layers size={21} color={colors.blue} /> : <ListChecks size={21} color={colors.blue} />}
+              </View>
+              <Text style={styles.modeLabel}>{t(kind === 'flashcards' ? 'quiz.myCards' : 'quiz.myQuizzes')}</Text>
+            </View>
+          </AppCard>
           {modes.map(mode => {
             const Icon = mode.icon;
             return (
@@ -121,7 +108,7 @@ export default function QuizScreen() {
                 key={mode.key}
                 onPress={() => router.push(kind === 'flashcards'
                   ? { pathname: '/flashcards', params: { mode: mode.key } }
-                  : { pathname: '/quiz/player', params: { mode: mode.key, kind, answerBy } })}
+                  : { pathname: '/quiz/player', params: { mode: mode.key, kind } })}
               >
                 <View style={styles.modeRow}>
                   <View style={[styles.iconWrap, { backgroundColor: mode.tint + '22' }]}>
@@ -148,7 +135,6 @@ export default function QuizScreen() {
           </AppCard>
         </View>
       </ScrollView>
-      {day.sheet}
     </View>
   );
 }

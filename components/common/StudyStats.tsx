@@ -6,9 +6,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { AppCard } from './AppCard';
 import { ProgressRing } from './ProgressRing';
-import { TOPICS_DATA } from '@/data/topicsData';
+import { useHandbook } from '@/hooks/useHandbook';
 import { FLASHCARDS_DATA } from '@/data/flashcardsData';
-import { Progress, Reviews, Streak } from '@/services/storage';
+import { Progress, Reviews } from '@/services/storage';
 
 /**
  * The three numbers that say where the studying stands: how much of the handbook is covered, how
@@ -19,12 +19,14 @@ import { Progress, Reviews, Streak } from '@/services/storage';
  * manage, and they repeat on focus because coming back from a review session must show the new
  * counts rather than the ones from when the screen mounted.
  */
-export function StudyStats() {
+export function StudyStats({ streak }: { streak: number }) {
   const { colors } = useTheme();
   const { t } = useLanguage();
 
   const [stats, setStats] = useState(read);
   useFocusEffect(useCallback(() => setStats(read()), []));
+  const { data } = useHandbook();
+  const topics = data?.topics ?? [];
 
   const styles = StyleSheet.create({
     row: { flexDirection: 'row', gap: 12 },
@@ -41,9 +43,9 @@ export function StudyStats() {
     },
   });
 
-  const covered =
-    Object.values(stats.progress).reduce((sum, value) => sum + value, 0) /
-    (TOPICS_DATA.length * 100);
+  const covered = topics.length
+    ? topics.reduce((sum, topic) => sum + (stats.progress[topic.id] ?? 0), 0) / (topics.length * 100)
+    : 0;
 
   return (
     <View style={styles.row}>
@@ -58,8 +60,8 @@ export function StudyStats() {
       <AppCard padded={false} style={styles.card}>
         <View style={styles.stat}>
           <Flame size={26} color={colors.orange} />
-          <Text style={styles.value}>{stats.streak}</Text>
-          <Text style={styles.label}>{t('home.streak', { count: stats.streak })}</Text>
+          <Text style={styles.value}>{streak}</Text>
+          <Text style={styles.label}>{t('home.streak', { count: streak })}</Text>
         </View>
       </AppCard>
       <AppCard padded={false} style={styles.card}>
@@ -76,7 +78,6 @@ export function StudyStats() {
 function read() {
   return {
     due: Reviews.dueCount(FLASHCARDS_DATA.map(card => card.id)),
-    streak: Streak.read().days,
     progress: Progress.all(),
   };
 }

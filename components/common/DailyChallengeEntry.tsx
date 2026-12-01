@@ -1,0 +1,49 @@
+import { ActivityIndicator, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { CalendarCheck, ChevronRight, Flame } from 'lucide-react-native';
+import { useDailyChallenge } from '@/hooks/useDailyChallenge';
+import { useLanguage } from '@/context/LanguageContext';
+import { useTheme } from '@/theme/ThemeProvider';
+import { AppCard } from './AppCard';
+
+export function DailyChallengeEntry() {
+  const daily = useDailyChallenge();
+  const { t } = useLanguage();
+  const { colors } = useTheme();
+  const challenge = daily.data?.challenge;
+
+  const open = () => {
+    if (daily.isError) { void daily.refetch(); return; }
+    if (challenge && !daily.data?.completed_today) {
+      router.push({ pathname: '/topic/[id]', params: { id: challenge.topic_id, challengeId: String(challenge.id) } });
+      return;
+    }
+    router.push({ pathname: '/daily-challenge', params: { id: challenge ? String(challenge.id) : undefined } });
+  };
+
+  return (
+    <View style={{ gap: 8 }}>
+      <AppCard onPress={daily.isPending ? undefined : open}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.orange + '22' }}>
+            <CalendarCheck size={21} color={colors.orange} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{t('challenge.title')}</Text>
+            <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>{challenge?.title ?? t(daily.isError ? 'common.retry' : daily.isPending ? 'challenge.loading' : 'challenge.unavailable')}</Text>
+          </View>
+          {daily.isPending ? <ActivityIndicator color={colors.orange} /> : <ChevronRight size={17} color={colors.muted} />}
+        </View>
+        {daily.data ? (
+          <View style={{ marginTop: 11, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Flame size={15} color={colors.orange} />
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{t('challenge.status', { xp: Math.min(daily.data.progress.today_xp, daily.data.progress.xp_goal), goal: daily.data.progress.xp_goal, challenge: t(daily.data.completed_today ? 'challenge.quizDone' : 'challenge.quizPending') })}</Text>
+          </View>
+        ) : null}
+      </AppCard>
+      {daily.data?.history.length ? (
+        <Text accessibilityRole="link" onPress={() => router.push('/daily-challenge')} style={{ color: colors.blue, paddingVertical: 5, paddingHorizontal: 3, fontSize: 13, alignSelf: 'flex-start' }}>{t('challenge.history')}</Text>
+      ) : null}
+    </View>
+  );
+}

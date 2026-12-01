@@ -33,7 +33,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   practice?: boolean;
   /** Each completed turn, both sides, the moment it comes back transcribed. */
   onTurn: (role: 'user' | 'assistant', text: string, itemId?: string) => void;
-  onClose: () => void;
+  onClose: (error?: string) => void;
   onDrainReady?: (drain: (() => Promise<void>) | null) => void;
   /** For a screen that is dark whatever the system theme says — the simulator is one. */
   forceDark?: boolean;
@@ -48,6 +48,8 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   const [muted, setMuted] = useState(false);
   const [speaker, setSpeaker] = useState(true);
   const [canRoute, setCanRoute] = useState(true);
+  const [ending, setEnding] = useState(false);
+  const endRequested = useRef(false);
   const session = useRef<VoiceSession | null>(null);
 
   // Held in a ref: a caller passing a fresh arrow on every render must not tear the call down and
@@ -57,6 +59,19 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
 
   const closeNow = useRef(onClose);
   closeNow.current = onClose;
+
+  const hangUp = async () => {
+    if (endRequested.current) return;
+    endRequested.current = true;
+    setEnding(true);
+    try {
+      await session.current?.finish();
+      await Mark.flushTranscripts(conversationId);
+      closeNow.current();
+    } catch (e) {
+      closeNow.current((e as Error).message);
+    }
+  };
   useEffect(() => {
     onDrainReady?.(async () => {
       const complete = session.current ? await session.current.finish() : true;
@@ -172,8 +187,9 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
         {status === 'ready' && detail ? <Text style={styles.detail} numberOfLines={1}>{detail}</Text> : null}
       </View>
 
-      {status === 'error' ? <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={{ color: colors.blue }}>Reconnect</Text></Pressable> : null}
+      {status === 'error' && !ending ? <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={{ color: colors.blue }}>Reconnect</Text></Pressable> : null}
       <Pressable
+        disabled={ending}
         onPress={() => {
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           setMuted(value => {
@@ -191,6 +207,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
 
       {canRoute ? (
         <Pressable
+          disabled={ending}
           onPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setSpeaker(value => {
@@ -208,7 +225,8 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
       ) : null}
 
       <Pressable
-        onPress={async () => { try { await session.current?.finish(); await Mark.flushTranscripts(conversationId); onClose(); } catch (e) { setStatus('error'); setDetail((e as Error).message); } }}
+        onPress={() => { void hangUp(); }}
+        disabled={ending}
         accessibilityRole="button"
         accessibilityLabel={t('common.done')}
         style={({ pressed }) => [styles.button, styles.hangUp, { opacity: pressed ? 0.6 : 1 }]}

@@ -1,11 +1,11 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useDayControl } from '@/hooks/useDayControl';
+import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
 import { SpecialtySearchField, SpecialtyCards } from '@/components/common/SpecialtyRow';
 import { SectionIntro } from '@/components/common/SectionIntro';
-import { Brain, Layers, MessagesSquare, Settings, Siren, TrendingUp } from 'lucide-react-native';
+import { Brain, Layers, MessagesSquare, CircleUserRound, Siren, TrendingUp } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
@@ -14,7 +14,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { ProgressRing } from '@/components/common/ProgressRing';
-import { TOPICS_DATA } from '@/data/topicsData';
+import { useHandbook } from '@/hooks/useHandbook';
 import { Progress } from '@/services/storage';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -32,13 +32,13 @@ export default function HomeScreen() {
   // The day is the store's, not this screen's: the control is on every tab and the day has to be
   // the same one on all of them. Nothing reads it yet — the calendar is a control without a
   // consumer, on purpose, until there is day-scoped content for it to move.
-  const day = useDayControl();
+  const leaderboard = useLeaderboardControl();
   const usesNativeHeader = useScreenHeader({ title: t('common.appName'),
     nativeTitle: showBarTitle ? t('common.appName') : '',
-    leftText: day.leftText,
+    left: [leaderboard.native],
     right: [
       { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'gearshape', accessibilityLabel: t('common.settings'), identifier: 'settings', onPress: () => router.push('/settings') }],
+      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
     nativeOptions: {
       headerLargeTitleEnabled: false,
       headerLargeTitleShadowVisible: false,
@@ -52,9 +52,10 @@ export default function HomeScreen() {
   // are synchronous MMKV reads so there is no loading state to manage.
   const [progress, setProgress] = useState(Progress.all);
   useFocusEffect(useCallback(() => setProgress(Progress.all()), []));
-  const inProgress = TOPICS_DATA.filter(topic => topic.completionPercentage > 0 && topic.completionPercentage < 100);
-  const resume = inProgress[0] ?? TOPICS_DATA[0];
-  const highYield = TOPICS_DATA.filter(topic => topic.highYieldRating >= 4).slice(0, 3);
+  const handbook = useHandbook();
+  const topics = handbook.data?.topics ?? [];
+  const resume = topics.find(topic => progress[topic.id] > 0 && progress[topic.id] < 100) ?? topics[0];
+  const highYield = topics.filter(topic => topic.highYieldRating >= 4).slice(0, 3);
 
   const styles = StyleSheet.create({
     greetingBlock: { paddingTop: 5 },
@@ -73,16 +74,14 @@ export default function HomeScreen() {
     <View style={g.screen} collapsable={false}>
       <FallbackTabHeader
         title={t('common.appName')}
-        dateLabel={day.dateLabel}
-        onDatePress={day.onDatePress}
-        chooseDateLabel={day.chooseDateLabel}
+        left={[leaderboard.fallback]}
         right={[{
           icon: <MessagesSquare size={21} color={colors.blue} />,
           accessibilityLabel: t('history.title'),
           onPress: () => router.push('/history'),
         }, {
-          icon: <Settings size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.settings'),
+          icon: <CircleUserRound size={21} color={colors.blue} />,
+          accessibilityLabel: t('common.profile'),
           onPress: () => router.push('/settings'),
         }]}
       />
@@ -111,17 +110,23 @@ export default function HomeScreen() {
             />
           </View>
 
-          <SpecialtyCards
-            onSelect={category => router.push({ pathname: '/handbook', params: { q: category } })}
-          />
+          {handbook.data?.fields.length ? (
+            <SpecialtyCards fields={handbook.data.fields} gutter={g.scrollContent.paddingHorizontal} onSelect={field => router.push({ pathname: '/handbook', params: { field } })} />
+          ) : handbook.isPending ? <ActivityIndicator color={colors.blue} /> : handbook.isError ? (
+            <AppButton label={t('common.retry')} tone="secondary" onPress={() => void handbook.refetch()} full />
+          ) : null}
 
-          <SectionHeader title={t('home.continueStudying')} />
-          <AppCard onPress={() => router.push(`/topic/${resume.id}`)}>
-            <Badge label={resume.category} tone="indigo" />
-            <Text style={styles.resumeTitle}>{resume.title}</Text>
-            <Text style={styles.resumeSub}>{resume.subtitle}</Text>
-            <ProgressRing progress={(progress[resume.id] ?? resume.completionPercentage) / 100} size={44} stroke={4} />
-          </AppCard>
+          {resume ? (
+            <>
+              <SectionHeader title={t('home.continueStudying')} />
+              <AppCard onPress={() => router.push(`/topic/${resume.id}`)}>
+                <Badge label={resume.category} tone="indigo" />
+                <Text style={styles.resumeTitle}>{resume.title}</Text>
+                <Text style={styles.resumeSub}>{resume.subtitle}</Text>
+                <ProgressRing progress={(progress[resume.id] ?? 0) / 100} size={44} stroke={4} />
+              </AppCard>
+            </>
+          ) : null}
 
           <SectionHeader title={t('home.quickActions')} />
           <View style={styles.quickRow}>
@@ -139,7 +144,7 @@ export default function HomeScreen() {
             </AppCard>
           </View>
 
-          <SectionHeader title={t('home.highYield')} />
+          {highYield.length ? <SectionHeader title={t('home.highYield')} /> : null}
           {highYield.map(topic => (
             <AppCard key={topic.id} onPress={() => router.push(`/topic/${topic.id}`)}>
               <View style={styles.topicRow}>
@@ -156,7 +161,6 @@ export default function HomeScreen() {
           <AppButton label={t('home.reviewNow')} onPress={() => router.push('/flashcards')} full />
         </View>
       </ScrollView>
-      {day.sheet}
     </View>
   );
 }

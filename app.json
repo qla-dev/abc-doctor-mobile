@@ -15,8 +15,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "The camera is used to capture lecture slides and textbook pages to turn into flashcards.",
         "NSMicrophoneUsageDescription": "Allow ABC Doctor to hear spoken conversation turns.",
-        "NSPhotoLibraryUsageDescription": "Choose an image of study material to turn into flashcards.",
-        "NSSpeechRecognitionUsageDescription": "Allow ABC Doctor to transcribe spoken conversation turns."
+        "NSPhotoLibraryUsageDescription": "Choose an image of study material to turn into flashcards."
       },
       "entitlements": {
         "com.apple.security.application-groups": [
@@ -137,17 +136,10 @@
       ],
       "expo-apple-authentication",
       "expo-updates",
-      "@bacons/apple-targets",
-      [
-        "expo-speech-recognition",
-        {
-          "microphonePermission": "Allow ABC Doctor to hear spoken conversation turns.",
-          "speechRecognitionPermission": "Allow ABC Doctor to transcribe spoken conversation turns."
-        }
-      ]
+      "@bacons/apple-targets"
     ],
     "scheme": "abcdoctor",
-    "owner": "kulasinn",
+    "owner": "kulasinn-2",
     "extra": {
       "router": {
         "asyncRoutes": {
@@ -167,12 +159,21 @@
                       "group.abc.qla.dev"
                     ]
                   }
+                },
+                {
+                  "bundleIdentifier": "abc.qla.dev.widget",
+                  "targetName": "ABCDoctorWidget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.abc.qla.dev"
+                    ]
+                  }
                 }
               ]
             }
           }
         },
-        "projectId": "2ee99cf3-4493-4d83-a927-cd3c76c190fe"
+        "projectId": "a2da4291-2107-4fde-9fd8-105017d5b0f8"
       },
       "googleAuth": {
         "webClientId": "338186716107-j8ifac27k51mlucgmjd9d4hohaarpsef.apps.googleusercontent.com",

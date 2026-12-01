@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
+  ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions,
   type TextInputInstance,
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -11,8 +11,10 @@ import { ArrowUp, AudioLines, Mic, Plus, Square, X } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { GlassPanel } from '@/components/common/GlassPanel';
+import { BottomScrollEdge } from '@/components/common/BottomScrollEdge';
 import type { VoiceNote } from '@/lib/voiceNote';
 import { VoiceWave } from '@/components/mark/VoiceWave';
+import { MarkComposerPill } from '@/components/mark/MarkComposerPill';
 
 /** One line to start with, six before the text scrolls inside the pill instead of growing it. */
 const LINE = 21;
@@ -55,10 +57,13 @@ export type MarkComposerProps = {
    */
   dictation?: VoiceNote;
   onSkills: () => void;
+  onSkillDetails: () => void;
   /** What Mark is being asked to be right now, as the chip says it. */
   skillLabel: string;
+  modePills?: ReactNode;
   busy?: boolean;
   disabled?: boolean;
+  canSend?: boolean;
   canSpeak?: boolean;
   /** Its measured height, so the thread above can keep its last turn clear of it. */
   onHeight?: (height: number) => void;
@@ -89,8 +94,8 @@ export type MarkComposerProps = {
  * (and the case behind the simulated patient), the chip says which of those he is right now.
  */
 export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(function MarkComposer({
-  value, onChangeText, onSend, onTalk, dictation, onSkills, skillLabel,
-  busy = false, disabled = false, canSpeak = false, onHeight, above, allowText = true,
+  value, onChangeText, onSend, onTalk, dictation, onSkills, onSkillDetails, skillLabel, modePills,
+  busy = false, disabled = false, canSend = true, canSpeak = false, onHeight, above, allowText = true,
 }, handle) {
   const { colors } = useTheme();
   const sideInset = Math.max(0, (useWindowDimensions().width - 860) / 2);
@@ -110,13 +115,13 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
     blur: () => { input.current?.blur(); Keyboard.dismiss(); },
   }), []);
 
-  const ready = value.trim().length > 0;
+  const ready = canSend && value.trim().length > 0;
   /**
    * What the round button is right now. An empty field and a skill that can talk means there is
    * nothing to send and the only thing left to do is say it, so the button is the call; the
    * first character typed turns it back into send.
    */
-  const calling = !ready && canSpeak;
+  const calling = value.length === 0 && canSpeak;
   /** Solid only when it has something to do — otherwise it is a send with nothing to send. */
   const live = (calling || ready) && !busy && !disabled;
   /**
@@ -124,7 +129,8 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
    * stop it, send it — so the plus and the chip step aside until the turn is over rather than
    * sharing the row with controls that no longer apply.
    */
-  const taping = dictation?.state === 'recording' || dictation?.state === 'sending';
+  const taping = dictation !== undefined && dictation.state !== 'idle';
+  const recording = dictation?.state === 'recording';
 
   /**
    * `insets.bottom` inside a tab screen is the home indicator AND the tab bar, which is exactly
@@ -147,6 +153,8 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
       textAlignVertical: 'top',
     },
     controls: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
+    pillScroll: { flex: 1, minWidth: 0 },
+    pills: { alignItems: 'center', gap: 6 },
     action: {
       width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
     },
@@ -156,13 +164,6 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
     // What cancel and stop sit in while a recording is open: present, but not competing with the
     // one blue button that ends the turn.
     filled: { backgroundColor: colors.input },
-    chip: {
-      // Shrinks rather than pushing: the names run long in Bosnian, and the row it sits on has
-      // the send and the mic at the other end of it.
-      flexShrink: 1, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999,
-      backgroundColor: colors.input,
-    },
-    chipText: { color: colors.muted, fontSize: 11.5, fontWeight: '700' },
     spacer: { flex: 1, minWidth: 8 },
   });
 
@@ -171,129 +172,142 @@ export const MarkComposer = forwardRef<MarkComposerHandle, MarkComposerProps>(fu
     run();
   };
 
+  const skillPill = <MarkComposerPill label={skillLabel} onPress={onSkillDetails} />;
+
   return (
     <Animated.View
       style={[styles.bar, lift]}
       onLayout={event => onHeight?.(event.nativeEvent.layout.height)}
     >
-      {above}
-      <View style={styles.row}>
-        <GlassPanel radius={26} style={styles.card}>
-          {allowText && <TextInput
-            ref={input}
-            value={value}
-            onChangeText={onChangeText}
-            placeholder={t('ai.placeholder')}
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            multiline
-            // Past six lines the card stops growing and the text moves inside it.
-            scrollEnabled
-            submitBehavior={Platform.OS === 'ios' ? 'newline' : undefined}
-          />}
+      <BottomScrollEdge fadeBelow={insets.bottom}>
+        {above}
+        <View style={styles.row}>
+          <GlassPanel radius={26} style={styles.card}>
+            {allowText && <TextInput
+              ref={input}
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={t('ai.placeholder')}
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              multiline
+              editable={!taping}
+              // Past six lines the card stops growing and the text moves inside it.
+              scrollEnabled
+              submitBehavior={Platform.OS === 'ios' ? 'newline' : undefined}
+            />}
 
-          {taping && dictation ? (
-            <View style={styles.controls}>
-              {/* Throwing it away is its own button rather than the stop you have to undo:
-                  a recording you did not mean to make should cost one press, not two. */}
-              <Pressable
-                onPress={tap(dictation.cancel)}
-                disabled={dictation.state === 'sending'}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.cancel')}
-                style={({ pressed }) => [styles.action, styles.filled, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <X size={18} color={colors.text} />
-              </Pressable>
-
-              <VoiceWave level={dictation.level} color={colors.text} />
-
-              {/* Stop keeps the words and stops there: the transcript lands in the field, where
-                  a misheard term can be fixed before anyone answers it. */}
-              <Pressable
-                onPress={tap(dictation.stop)}
-                disabled={dictation.state === 'sending'}
-                accessibilityRole="button"
-                accessibilityLabel={t('ai.stopRecording')}
-                style={({ pressed }) => [styles.action, styles.filled, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Square size={13} color={colors.text} fill={colors.text} />
-              </Pressable>
-
-              {/* The round button is the send for as long as the microphone is open — the call
-                  is not what is being offered mid-recording. */}
-              <Pressable
-                onPress={tap(dictation.send)}
-                disabled={dictation.state === 'sending'}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.done')}
-                style={({ pressed }) => [
-                  styles.action,
-                  { backgroundColor: colors.blue, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                {/* No spinner here. The wait between letting go and the words landing is short,
-                    and swapping the arrow for a spinner mid-press reads as the press failing. */}
-                <ArrowUp size={18} color="#FFFFFF" />
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.controls}>
-              <Pressable
-                onPress={tap(onSkills)}
-                accessibilityRole="button"
-                accessibilityLabel={t('ai.skills')}
-                style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Plus size={22} color={colors.text} />
-              </Pressable>
-
-              {/* Who he is being, where a chat app puts the model it is talking to. */}
-              <Pressable
-                onPress={tap(onSkills)}
-                accessibilityRole="button"
-                accessibilityLabel={t('ai.skills')}
-                style={styles.chip}
-              >
-                <Text style={styles.chipText} numberOfLines={1}>{skillLabel}</Text>
-              </Pressable>
-
-              <View style={styles.spacer} />
-
-              {/* A turn said rather than typed, and still a turn: recorded, sent, answered in
-                  the thread. The line itself is the round button's job, not this one's. */}
-              {dictation ? (
+            {taping && dictation ? (
+              <View style={styles.controls}>
+                {/* Throwing it away is its own button rather than the stop you have to undo:
+                    a recording you did not mean to make should cost one press, not two. */}
                 <Pressable
-                  onPress={tap(dictation.start)}
+                  onPress={tap(dictation.cancel)}
                   accessibilityRole="button"
-                  accessibilityLabel={t('ai.dictate')}
-                  style={({ pressed }) => [styles.action, styles.outlined, { opacity: pressed ? 0.6 : 1 }]}
+                  accessibilityLabel={t('common.cancel')}
+                  style={({ pressed }) => [styles.action, styles.filled, { opacity: pressed ? 0.6 : 1 }]}
                 >
-                  <Mic size={19} color={colors.text} />
+                  <X size={18} color={colors.text} />
                 </Pressable>
-              ) : null}
 
-              {/* One solid button, doing whatever the field leaves it to do: an empty field means
-                  the only thing left is to say it, so it is the call until there is something
-                  written, and the send the moment there is. */}
-              <Pressable
-                onPress={tap(calling ? onTalk : onSend)}
-                disabled={disabled || busy || (!calling && !ready)}
-                accessibilityRole="button"
-                accessibilityLabel={calling ? t('simulator.voiceCall') : t('common.done')}
-                style={({ pressed }) => [
-                  styles.action,
-                  { backgroundColor: live ? colors.blue : colors.input, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                {busy ? <ActivityIndicator size="small" color={colors.muted} />
-                  : calling ? <AudioLines size={19} color="#FFFFFF" />
-                  : <ArrowUp size={18} color={ready ? '#FFFFFF' : colors.muted} />}
-              </Pressable>
-            </View>
-          )}
-        </GlassPanel>
-      </View>
+                {recording ? <VoiceWave level={dictation.level} color={colors.text} /> : (
+                  <View style={styles.spacer}><ActivityIndicator color={colors.muted} /></View>
+                )}
+
+                {/* Stop keeps the words and stops there: the transcript lands in the field, where
+                    a misheard term can be fixed before anyone answers it. */}
+                <Pressable
+                  onPress={tap(dictation.stop)}
+                  disabled={!recording}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('ai.stopRecording')}
+                  style={({ pressed }) => [styles.action, styles.filled, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Square size={13} color={colors.text} fill={colors.text} />
+                </Pressable>
+
+                {/* The round button is the send for as long as the microphone is open — the call
+                    is not what is being offered mid-recording. */}
+                <Pressable
+                  onPress={tap(dictation.send)}
+                  disabled={!recording}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.done')}
+                  style={({ pressed }) => [
+                    styles.action,
+                    { backgroundColor: colors.blue, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  {/* No spinner here. The wait between letting go and the words landing is short,
+                      and swapping the arrow for a spinner mid-press reads as the press failing. */}
+                  <ArrowUp size={18} color="#FFFFFF" />
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.controls}>
+                <Pressable
+                  onPress={tap(onSkills)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('ai.skills')}
+                  style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Plus size={22} color={colors.text} />
+                </Pressable>
+
+                {modePills ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    style={styles.pillScroll}
+                    contentContainerStyle={styles.pills}
+                  >
+                    {skillPill}
+                    {modePills}
+                  </ScrollView>
+                ) : (
+                  <>
+                    {skillPill}
+                    <View style={styles.spacer} />
+                  </>
+                )}
+
+                {/* A turn said rather than typed, and still a turn: recorded, sent, answered in
+                    the thread. The line itself is the round button's job, not this one's. */}
+                {dictation ? (
+                  <Pressable
+                    onPress={tap(dictation.start)}
+                    disabled={busy || disabled}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('ai.dictate')}
+                    style={({ pressed }) => [styles.action, styles.outlined, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Mic size={19} color={colors.text} />
+                  </Pressable>
+                ) : null}
+
+                {/* One solid button, doing whatever the field leaves it to do: an empty field means
+                    the only thing left is to say it, so it is the call until there is something
+                    written, and the send the moment there is. */}
+                <Pressable
+                  onPress={tap(calling ? onTalk : onSend)}
+                  disabled={disabled || busy || (!calling && !ready)}
+                  accessibilityRole="button"
+                  accessibilityLabel={calling ? t('simulator.voiceCall') : t('common.done')}
+                  style={({ pressed }) => [
+                    styles.action,
+                    { backgroundColor: live ? colors.blue : colors.input, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  {busy ? <ActivityIndicator size="small" color={colors.muted} />
+                    : calling ? <AudioLines size={19} color="#FFFFFF" />
+                    : <ArrowUp size={18} color={ready ? '#FFFFFF' : colors.muted} />}
+                </Pressable>
+              </View>
+            )}
+          </GlassPanel>
+        </View>
+      </BottomScrollEdge>
     </Animated.View>
   );
 });

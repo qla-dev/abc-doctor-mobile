@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Google from 'expo-auth-session/providers/google';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import * as Haptics from 'expo-haptics';
 import Constants from 'expo-constants';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppleIcon, GoogleIcon } from '@/components/auth/SocialIcons';
+import { SettingsRow } from '@/components/common/Rows';
 import { Auth, type SignInMethod } from '@/services/auth';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -30,9 +30,10 @@ type Props = {
   provider: 'google' | 'apple';
   methods: SignInMethod[];
   onUpdated: () => void;
+  last?: boolean;
 };
 
-export function SignInMethodRow({ provider, methods, onUpdated }: Props) {
+export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
   const { colors, resolvedMode } = useTheme();
   const [working, setWorking] = useState(false);
   const linked = methods.find(m => m.provider === provider);
@@ -46,7 +47,7 @@ export function SignInMethodRow({ provider, methods, onUpdated }: Props) {
         ? makeRedirectUri({ path: 'oauthredirect' })
         : undefined;
 
-  const [, googleResponse, promptGoogle] = Google.useIdTokenAuthRequest({
+  const [, , promptGoogle] = Google.useIdTokenAuthRequest({
     webClientId: googleConfig.webClientId || 'unconfigured.apps.googleusercontent.com',
     iosClientId: googleConfig.iosClientId || 'unconfigured.apps.googleusercontent.com',
     androidClientId: googleConfig.androidClientId || 'unconfigured.apps.googleusercontent.com',
@@ -55,9 +56,6 @@ export function SignInMethodRow({ provider, methods, onUpdated }: Props) {
   });
 
   const name = provider === 'apple' ? 'Apple' : 'Google';
-  const icon = provider === 'apple'
-    ? <AppleIcon color={connected ? (resolvedMode === 'dark' ? '#FFFFFF' : '#000000') : colors.muted} size={18} />
-    : <GoogleIcon color={connected ? undefined : colors.muted} size={16} />;
 
   const linkGoogle = async () => {
     setWorking(true);
@@ -130,7 +128,6 @@ export function SignInMethodRow({ provider, methods, onUpdated }: Props) {
   };
 
   const handlePress = () => {
-    void Haptics.selectionAsync();
     if (connected) {
       disconnect();
     } else if (provider === 'google') {
@@ -142,61 +139,27 @@ export function SignInMethodRow({ provider, methods, onUpdated }: Props) {
 
   if (!connected && provider === 'apple' && Platform.OS !== 'ios') return null;
 
-  const s = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14, minHeight: 56 },
-    tile: {
-      width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-    },
-    label: { color: colors.text, fontSize: 15, fontWeight: '600' },
-    subtitle: { color: colors.muted, fontSize: 12.5, marginTop: 1 },
-    pill: {
-      height: 24, paddingHorizontal: 9, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 3,
-    },
-    pillText: { fontSize: 11.5, fontWeight: '700' },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 62 },
-  });
-
   const tileStyle = connected
     ? provider === 'apple'
       ? { backgroundColor: resolvedMode === 'dark' ? '#FFFFFF' : '#000000' }
       : { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DADCE0' }
-    : { backgroundColor: colors.input };
+    : undefined;
 
   const tileIcon = provider === 'apple'
     ? <AppleIcon color={connected ? (resolvedMode === 'dark' ? '#000000' : '#FFFFFF') : colors.muted} size={18} />
     : <GoogleIcon color={connected ? undefined : colors.muted} size={16} />;
 
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        disabled={working}
-        onPress={handlePress}
-        style={({ pressed }) => [s.row, { opacity: pressed ? 0.65 : 1 }]}
-      >
-        <View style={[s.tile, tileStyle]}>{tileIcon}</View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.label}>{connected ? name : `Poveži ${name}`}</Text>
-          {connected && linked.email && (
-            <Text style={s.subtitle} numberOfLines={1}>{linked.email}</Text>
-          )}
-          {!connected && (
-            <Text style={s.subtitle}>Poveži račun za prijavu s {name}</Text>
-          )}
-        </View>
-        {working ? (
-          <ActivityIndicator size="small" />
-        ) : connected ? (
-          <View style={[s.pill, { backgroundColor: colors.green + '22' }]}>
-            <Text style={[s.pillText, { color: colors.green }]}>Povezano</Text>
-          </View>
-        ) : (
-          <View style={[s.pill, { backgroundColor: colors.blue + '22' }]}>
-            <Text style={[s.pillText, { color: colors.blue }]}>Poveži</Text>
-          </View>
-        )}
-      </Pressable>
-      <View style={s.divider} />
-    </>
+    <SettingsRow
+      label={connected ? name : `Poveži ${name}`}
+      description={connected ? linked.email ?? undefined : `Poveži račun za prijavu s ${name}`}
+      leading={tileIcon}
+      tileStyle={tileStyle}
+      badge={working ? undefined : connected ? { label: 'Povezano', tone: 'green' } : { label: 'Poveži' }}
+      trailing={working ? <ActivityIndicator size="small" /> : undefined}
+      disabled={working}
+      onPress={handlePress}
+      last={last}
+    />
   );
 }

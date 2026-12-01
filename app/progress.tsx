@@ -7,7 +7,7 @@ import { AppCard } from '@/components/common/AppCard';
 import { ProgressRing } from '@/components/common/ProgressRing';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { Badge } from '@/components/common/Badge';
-import { TOPICS_DATA } from '@/data/topicsData';
+import { useHandbook } from '@/hooks/useHandbook';
 import { QUIZ_QUESTIONS_DATA } from '@/data/quizzesData';
 import { FLASHCARDS_DATA } from '@/data/flashcardsData';
 import { Progress, QuizHistory, Reviews } from '@/services/storage';
@@ -21,16 +21,20 @@ export default function ProgressScreen() {
   const accuracy = QuizHistory.accuracy();
   const reviewed = Object.keys(Reviews.all()).length;
   const due = Reviews.dueCount(FLASHCARDS_DATA.map(card => card.id));
+  const { data } = useHandbook();
+  const topics = data?.topics ?? [];
 
-  const byCategory = TOPICS_DATA.reduce<Record<string, { total: number; done: number }>>((acc, topic) => {
+  const byCategory = topics.reduce<Record<string, { total: number; done: number }>>((acc, topic) => {
     const entry = acc[topic.category] ?? { total: 0, done: 0 };
     entry.total += 1;
-    entry.done += (stored[topic.id] ?? topic.completionPercentage) / 100;
+    entry.done += (stored[topic.id] ?? 0) / 100;
     acc[topic.category] = entry;
     return acc;
   }, {});
 
-  const overall = TOPICS_DATA.reduce((sum, topic) => sum + (stored[topic.id] ?? topic.completionPercentage), 0) / (TOPICS_DATA.length * 100);
+  const overall = topics.length
+    ? topics.reduce((sum, topic) => sum + (stored[topic.id] ?? 0), 0) / (topics.length * 100)
+    : 0;
 
   const styles = StyleSheet.create({
     statRow: { flexDirection: 'row', gap: 12 },
@@ -71,8 +75,8 @@ export default function ProgressScreen() {
         </AppCard>
       </View>
 
-      <SectionHeader title={t('progress.byCategory')} />
-      <AppCard>
+      {topics.length ? <SectionHeader title={t('progress.byCategory')} /> : null}
+      {topics.length ? <AppCard>
         {Object.entries(byCategory).map(([category, entry]) => {
           const ratio = entry.done / entry.total;
           return (
@@ -85,7 +89,7 @@ export default function ProgressScreen() {
             </View>
           );
         })}
-      </AppCard>
+      </AppCard> : null}
     </ScrollView>
   );
 }

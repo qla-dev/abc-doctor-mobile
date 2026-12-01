@@ -29,7 +29,8 @@ export function QuizOptionRow({ letter, text, selected, revealed, correct, onPre
       backgroundColor: state === 'idle' ? colors.input : border,
     },
     letterText: { fontSize: 12.5, fontWeight: '800', color: state === 'idle' ? colors.muted : '#FFFFFF' },
-    text: { flex: 1, color: colors.text, fontSize: 14.5, lineHeight: 20 },
+    text: { flex: 1, alignSelf: 'center', color: colors.text, fontSize: 14.5, lineHeight: 20 },
+    resultIcon: { alignSelf: 'center' },
   });
 
   return (
@@ -40,8 +41,8 @@ export function QuizOptionRow({ letter, text, selected, revealed, correct, onPre
     >
       <View style={styles.letter}><Text style={styles.letterText}>{letter}</Text></View>
       <Text style={styles.text}>{text}</Text>
-      {revealed && correct ? <Check size={18} color={colors.green} /> : null}
-      {revealed && selected && !correct ? <X size={18} color={colors.red} /> : null}
+      {revealed && correct ? <Check size={18} color={colors.green} style={styles.resultIcon} /> : null}
+      {revealed && selected && !correct ? <X size={18} color={colors.red} style={styles.resultIcon} /> : null}
     </Pressable>
   );
 }

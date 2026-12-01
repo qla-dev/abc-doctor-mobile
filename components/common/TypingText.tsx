@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleProp, Text, TextStyle } from 'react-native';
 
-/** Nothing types for longer than this, however long the answer is. */
-const MAX_DURATION = 4000;
-
 /**
  * Types its text out as it arrives, the way Lena's chat does.
  *
@@ -14,7 +11,7 @@ const MAX_DURATION = 4000;
 export function TypingText({ text, style, speed = 22, startDelay = 250, onDone }: {
   text: string;
   style?: StyleProp<TextStyle>;
-  /** Milliseconds between reveals. */
+  /** Milliseconds between characters. */
   speed?: number;
   startDelay?: number;
   /** Fired once the whole line is on screen — including when Reduce Motion skipped the typing. */
@@ -22,7 +19,6 @@ export function TypingText({ text, style, speed = 22, startDelay = 250, onDone }
 }) {
   const [shown, setShown] = useState('');
   const [instant, setInstant] = useState(false);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Held in a ref because callers pass a fresh arrow on every render, and a changing callback in
   // the deps below would restart the typing from the first character each time.
@@ -38,10 +34,7 @@ export function TypingText({ text, style, speed = 22, startDelay = 250, onDone }
   }, []);
 
   useEffect(() => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-
-    if (instant) {
+    if (instant || !text) {
       setShown(text);
       done.current?.();
 
@@ -49,26 +42,22 @@ export function TypingText({ text, style, speed = 22, startDelay = 250, onDone }
     }
 
     setShown('');
-    // A short line goes a character at a tick. A long answer would take a minute at that pace, so
-    // past a certain length the reveal widens instead of slowing the reader down: the whole thing
-    // is on screen within MAX_DURATION either way, and the screen never repaints faster than a
-    // frame.
     const tick = Math.max(speed, 16);
-    const ticks = Math.min(text.length, Math.ceil(MAX_DURATION / tick));
-    const chunk = Math.ceil(text.length / Math.max(ticks, 1));
-
-    // One timer per reveal rather than an interval: an interval that outlives the text it was
-    // typing keeps writing into a component that has moved on.
-    for (let i = 1; i <= ticks; i++) {
-      const upto = Math.min(text.length, i * chunk);
-      timers.current.push(setTimeout(() => setShown(text.slice(0, upto)), startDelay + i * tick));
-    }
-    timers.current.push(setTimeout(() => done.current?.(), startDelay + ticks * tick + 60));
-
-    return () => {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
+    const characters = text[Symbol.iterator]();
+    let end = 0;
+    const reveal = () => {
+      const next = characters.next();
+      if (next.done) {
+        done.current?.();
+        return;
+      }
+      end += next.value.length;
+      setShown(text.slice(0, end));
+      timer = end < text.length ? setTimeout(reveal, tick) : setTimeout(() => done.current?.(), 60);
     };
+    let timer = setTimeout(reveal, startDelay + tick);
+
+    return () => clearTimeout(timer);
   }, [text, instant, speed, startDelay]);
 
   return (

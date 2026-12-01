@@ -1,56 +1,26 @@
-import { modeLabels } from '@/lib/conversationMode';
-import { useConversationPreferences } from '@/stores/conversationPreferences';
 import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { ChevronRight, Crown, MessageCircle, Mic, Moon, Smartphone, Sun } from 'lucide-react-native';
+import { ChevronRight, Crown, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { List } from '@/components/common/List';
-import { OptionRow } from '@/components/common/Rows';
+import { OptionRow, SettingsRow } from '@/components/common/Rows';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
-import { FLASHCARDS_DATA } from '@/data/flashcardsData';
-import { QuizHistory, Reviews, Streak, resetAll } from '@/services/storage';
+import { LearningProgress } from '@/components/common/LearningProgress';
+import { QuizHistory, resetAll } from '@/services/storage';
 import { Auth, type AccountInfo, type SignInMethod } from '@/services/auth';
 import { SignInMethodRow } from '@/components/auth/SignInMethodRow';
 import type { ThemeMode } from '@/theme/colors';
 import { usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchases';
 import { apiRequest } from '@/lib/api';
-import type { Language } from '@/i18n';
 import { useAppPreferencesStore } from '@/stores/appPreferencesStore';
 import { canUseLiquidGlass } from '@/lib/liquidGlass';
-
-function AccountRow({ label, value, onPress }: { label: string; value?: string | null; onPress?: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => { void Haptics.selectionAsync(); onPress?.(); }}
-        disabled={!onPress}
-        style={({ pressed }) => ({
-          flexDirection: 'row', alignItems: 'center', gap: 12,
-          paddingVertical: 13, paddingHorizontal: 14, minHeight: 48,
-          opacity: pressed ? 0.65 : 1,
-        })}
-      >
-        <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', flex: 1 }}>{label}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 180 }}>
-          <Text style={{ color: value ? colors.secondaryText : colors.muted, fontSize: 14 }} numberOfLines={1}>
-            {value || 'Nije postavljeno'}
-          </Text>
-          {onPress && <ChevronRight size={14} color={colors.muted} />}
-        </View>
-      </Pressable>
-      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator, marginLeft: 14 }} />
-    </>
-  );
-}
 
 function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string; onSaved: (name: string) => void; onCancel: () => void }) {
   const { colors } = useTheme();
@@ -112,13 +82,12 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { data: purchaseState } = usePurchaseState();
   const invalidatePurchases = useInvalidatePurchaseState();
-  const conversationMode = useConversationPreferences(s => s.mode);
   const glassEnabled = useAppPreferencesStore(s => s.liquidGlassTabBarEnabled);
   const setGlassEnabled = useAppPreferencesStore(s => s.setLiquidGlassTabBarEnabled);
   const glassAvailable = canUseLiquidGlass();
   const [recharging, setRecharging] = useState(false);
   const g = createGlobalStyles(colors);
-  const [, forceRender] = useState(0);
+  const [studyRevision, refreshStudy] = useState(0);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [editingName, setEditingName] = useState(false);
 
@@ -137,9 +106,7 @@ export default function SettingsScreen() {
     { value: 'dark', label: t('settings.dark'), icon: Moon },
   ];
 
-  const dueCount = Reviews.dueCount(FLASHCARDS_DATA.map(card => card.id));
   const accuracy = QuizHistory.accuracy();
-  const streak = Streak.read();
 
   const styles = StyleSheet.create({
     statRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
@@ -156,7 +123,7 @@ export default function SettingsScreen() {
         {
           text: t('settings.reset'),
           style: 'destructive',
-          onPress: () => { resetAll(); forceRender(value => value + 1); },
+          onPress: () => { resetAll(); refreshStudy(value => value + 1); },
         },
       ]
     );
@@ -168,7 +135,8 @@ export default function SettingsScreen() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       style={g.screen} contentContainerStyle={g.scrollContent} showsVerticalScrollIndicator={false}>
-      <Stack.Screen options={{ title: t('common.settings') }} />
+      <Stack.Screen options={{ title: t('common.profile') }} />
+      <LearningProgress key={studyRevision} />
 
       {/* ── Korisničko ime ─────────────────────────────────── */}
       <SectionHeader title="Korisničko ime" />
@@ -186,12 +154,14 @@ export default function SettingsScreen() {
         </AppCard>
       ) : (
         <List>
-          <AccountRow
+          <SettingsRow
             label="Ime"
-            value={account?.name ?? user?.name}
+            description={account?.name || user?.name || 'Nije postavljeno'}
+            leading={<UserRound size={18} color={colors.muted} />}
+            badge={{ label: t('settings.edit') }}
             onPress={() => setEditingName(true)}
           />
-          <AccountRow label="Email" value={account?.email ?? user?.email} />
+          <SettingsRow label="Email" description={account?.email || user?.email || 'Nije postavljeno'} leading={<Mail size={18} color={colors.muted} />} last />
         </List>
       )}
 
@@ -201,7 +171,7 @@ export default function SettingsScreen() {
         {Platform.OS === 'ios' && (
           <SignInMethodRow provider="apple" methods={methods} onUpdated={() => void loadAccount()} />
         )}
-        <SignInMethodRow provider="google" methods={methods} onUpdated={() => void loadAccount()} />
+        <SignInMethodRow provider="google" methods={methods} onUpdated={() => void loadAccount()} last />
       </List>
 
       {/* ── Kupovina ────────────────────────────────────── */}
@@ -288,15 +258,6 @@ export default function SettingsScreen() {
         </View>
       </AppCard>
 
-      <SectionHeader title="Conversation mode" />
-      <AppCard onPress={() => router.push('/conversation-mode')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.blue, fontSize: 15, fontWeight: '600' }}>{modeLabels[conversationMode]}</Text>
-          </View>
-          <ChevronRight size={16} color={colors.muted} />
-        </View>
-      </AppCard>
       <SectionHeader title={t('common.theme')} />
       <AppCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -339,7 +300,7 @@ export default function SettingsScreen() {
             label={option.label}
             leading={<Text style={{ fontSize: 19 }}>{option.flag}</Text>}
             selected={language === option.code}
-            onSelect={() => setLanguage(option.code as Language)}
+            onSelect={() => setLanguage(option.code)}
             last={index === languages.length - 1}
           />
         ))}
@@ -348,16 +309,8 @@ export default function SettingsScreen() {
       <SectionHeader title={t('progress.title')} />
       <AppCard>
         <View style={styles.statRow}>
-          <Text style={styles.statLabel}>{t('home.dueToday')}</Text>
-          <Text style={styles.statValue}>{dueCount}</Text>
-        </View>
-        <View style={styles.statRow}>
           <Text style={styles.statLabel}>{t('progress.accuracy')}</Text>
           <Text style={styles.statValue}>{accuracy === null ? '—' : `${accuracy}%`}</Text>
-        </View>
-        <View style={styles.statRow}>
-          <Text style={styles.statLabel}>{t('home.streak', { count: streak.days })}</Text>
-          <Text style={styles.statValue}>{streak.days}</Text>
         </View>
       </AppCard>
 

@@ -28,35 +28,33 @@ export interface TopicSection {
 
 export interface Topic {
   id: string;
+  fieldId: string;
   title: string;
   subtitle: string;
-  category: MedicalCategory;
+  category: string;
   readTimeMinutes: number;
-  completionPercentage: number;
-  isBookmarked: boolean;
   highYieldRating: 1 | 2 | 3 | 4 | 5;
   overview: string;
-  definitions: string;
-  mechanisms: string;
-  clinicalPresentation: {
-    symptoms: string[];
-    physicalSigns: string[];
-    triadsOrPeculiarities?: string;
+  definitions?: string | null;
+  mechanisms?: string | null;
+  clinicalPresentation?: {
+    symptoms?: string[];
+    physicalSigns?: string[];
+    triadsOrPeculiarities?: string | null;
   };
-  diagnosis: {
-    criteria: string;
-    firstLineLabs: string[];
-    imagingGoldStandard: string;
+  diagnosis?: {
+    criteria?: string | null;
+    firstLineLabs?: string[];
+    imagingGoldStandard?: string | null;
   };
-  treatment: {
-    acuteManagement: string[];
-    longTermManagement: string[];
+  treatment?: {
+    acuteManagement?: string[];
+    longTermManagement?: string[];
     contraindications?: string[];
   };
-  clinicalPearls: string[];
-  keyPoints: string[];
-  relatedTopicIds: string[];
-  userNotes?: string;
+  clinicalPearls?: string[];
+  keyPoints?: string[];
+  relatedTopicIds?: string[];
 }
 
 export interface QuizOption {

@@ -1,5 +1,5 @@
-import { currentMode } from '@/stores/conversationPreferences';
 import { apiRequest } from "@/lib/api";
+import type { AgeBand, Difficulty, GenderChoice } from '@/lib/caseGenerator';
 import { Mark, type MarkConversation } from "./mark";
 export type Workflow = {
   id: number;
@@ -7,6 +7,7 @@ export type Workflow = {
   purpose: string;
   enabled: boolean;
 };
+export type PracticeScenario = { id: number; name: string; workflow_name: string };
 export type PracticeReport = {
   summary: string;
   score: number | null;
@@ -30,15 +31,21 @@ export type Attempt = {
 };
 export const Practice = {
   workflows: () => apiRequest<Workflow[]>("/practice/workflows"),
+  scenarios: (workflowId?: number) => apiRequest<PracticeScenario[]>(`/practice/scenarios${workflowId ? `?workflow_id=${workflowId}` : ''}`),
   preferences: (disabled: number[]) =>
     apiRequest("/practice/preferences", {
       method: "PUT",
       body: JSON.stringify({ disabled }),
     }),
-  start: (workflow_id?: number, gender?: string, age_band?: string) =>
+  start: ({ workflowId, gender, ageBand, scenarioIds, difficulty }: {
+    workflowId?: number; gender: GenderChoice; ageBand: AgeBand; scenarioIds: number[]; difficulty: Difficulty;
+  }) =>
     apiRequest<MarkConversation>("/practice/start", {
       method: "POST",
-      body: JSON.stringify({ workflow_id, mode: currentMode(), gender, age_band }),
+      body: JSON.stringify({
+        workflow_id: workflowId, mode: 'text_text', gender, age_band: ageBand,
+        include_disabled_workflows: true, scenario_ids: scenarioIds, difficulty,
+      }),
     }),
   attempt: (id: number) => apiRequest<Attempt>(`/practice/${id}`),
   event: (id: number, event_key: string, args: Record<string, unknown>) =>

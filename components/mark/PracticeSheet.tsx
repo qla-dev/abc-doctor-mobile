@@ -5,7 +5,7 @@ import { Award, CheckCircle, ChevronRight } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
-import { CustomBottomSheet, FooterCta } from '@/components/common/Sheets';
+import { CONTENT_SNAP_POINTS, CustomBottomSheet, SheetContentFooter } from '@/components/common/Sheets';
 import { AppButton } from '@/components/common/AppButton';
 import { Practice, type Attempt } from '@/services/practice';
 
@@ -71,28 +71,8 @@ export function PracticeSheet({ open, onClose, conversationId, workflowName, onF
       onClose={onClose}
       title={t('sim.practiceDetails')}
       scrollable
-      footer={attempt ? (
-        <FooterCta surface="sheet">
-          {attempt.status === 'active' ? (
-            <AppButton
-              label={t(finishing ? 'sim.finishingPractice' : 'sim.finishPractice')}
-              onPress={() => void finish()}
-              disabled={finishDisabled}
-              loading={finishing}
-              icon={<CheckCircle size={18} color="#FFF" />}
-              glass rounded full
-            />
-          ) : null}
-          <AppButton
-            label={t('sim.practiceDetails')}
-            onPress={goToFull}
-            disabled={finishing}
-            tone={attempt.status === 'active' ? 'secondary' : 'primary'}
-            trailingIcon={<ChevronRight size={16} color={attempt.status === 'active' ? colors.text : '#FFF'} />}
-            glass rounded full
-          />
-        </FooterCta>
-      ) : undefined}
+      snapPoints={CONTENT_SNAP_POINTS}
+      cornerRadius={32}
       >
         {workflowName ? (
           <View style={styles.workflow}>
@@ -115,6 +95,29 @@ export function PracticeSheet({ open, onClose, conversationId, workflowName, onF
           </>
         ) : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <SheetContentFooter>
+          {attempt?.status === 'active' ? (
+            <AppButton
+              label={t(finishing ? 'sim.finishingPractice' : 'sim.finishPractice')}
+              onPress={() => void finish()}
+              disabled={finishDisabled}
+              loading={finishing}
+              icon={<CheckCircle size={18} color="#FFF" />}
+              glass rounded full
+            />
+          ) : null}
+          {attempt ? (
+            <AppButton
+              label={t('sim.practiceDetails')}
+              onPress={goToFull}
+              disabled={finishing}
+              tone={attempt.status === 'active' ? 'secondary' : 'primary'}
+              trailingIcon={<ChevronRight size={16} color={attempt.status === 'active' ? colors.text : '#FFF'} />}
+              glass rounded full
+            />
+          ) : null}
+          <AppButton label={t('common.ok')} onPress={onClose} tone={attempt ? 'secondary' : 'primary'} full glass rounded />
+        </SheetContentFooter>
     </CustomBottomSheet>
   );
 }

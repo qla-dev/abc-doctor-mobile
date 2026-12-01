@@ -25,18 +25,12 @@ the patient story, visible facts, information to discover, and hidden clinical e
 Save edits, use **Review with AI**, and **Publish saved draft** when ready. Existing attempts
 keep their original case snapshot.
 
-## Conversation modes
+## Conversations
 
-Settings and conversation controls share one remembered mode per signed-in user on this device/browser.
-The selection applies to new and reopened conversations; it does not replace their saved case or history.
-High-quality voice uses OpenAI Realtime. Low-quality voice, Speak → read, Type → hear, and Type → read
-use backend/OpenRouter replies, with device/browser recognition and synthesis where selected.
-Dictaphone requires speech input. Tihi sufler always returns text, including in OpenAI mode.
-
-Native apps need a new development/release build for `expo-speech-recognition` and its permissions.
-Web uses browser WebRTC, Web Speech recognition and speech synthesis. Availability and languages depend
-on the browser/platform; recognition may use platform network services. Missing voices/permissions are
-reported without switching providers. Replies remain readable when playback fails.
+The composer supports typing, recording a message, and starting a live call in the same thread.
+Voice messages use server transcription and receive a written reply, just like typed messages.
+Calls use OpenAI Realtime and save their transcript to the thread. Dictaphone requires speech input.
+Tihi sufler returns text during calls as well.
 
 Completed transcripts and backend turns enter a user-scoped persistent outbox before upload. Stable IDs
 make retry safe after a lost response. Reopening flushes pending turns before loading history. Backend

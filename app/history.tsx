@@ -1,16 +1,17 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, Stack, useFocusEffect } from 'expo-router';
-import { MessageSquare, Mic } from 'lucide-react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { ClipboardList, Layers, MessageSquare, Mic, Play } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { AppCard } from '@/components/common/AppCard';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyContent } from '@/components/common/EmptyContent';
 import { Badge } from '@/components/common/Badge';
 import { ApiError } from '@/lib/api';
 import { Mark, type MarkConversation } from '@/services/mark';
 import { formatDateLabel, localeFor, toDateString } from '@/lib/dateLabel';
+import { isStudyKind, studyKindFromContext, studyKindLabels, type StudyKind } from '@/lib/handbookStudy';
 
 /**
  * Every thread Mark has held, newest first, and a way back into any of them.
@@ -19,6 +20,12 @@ import { formatDateLabel, localeFor, toDateString } from '@/lib/dateLabel';
  * for here a second later has to be in the list, and it was not there when this screen first ran.
  */
 export default function HistoryScreen() {
+  const { studyKind } = useLocalSearchParams<{ studyKind?: string }>();
+  const kind = isStudyKind(studyKind) ? studyKind : undefined;
+  return <HistoryList key={kind ?? 'all'} kind={kind} />;
+}
+
+function HistoryList({ kind }: { kind?: StudyKind }) {
   const { colors } = useTheme();
   const { t, language } = useLanguage();
   const g = createGlobalStyles(colors);
@@ -29,12 +36,13 @@ export default function HistoryScreen() {
 
   const load = useCallback(async () => {
     try {
-      setThreads(await Mark.conversations());
+      const list = await Mark.conversations(kind);
+      setThreads(kind ? list.filter(thread => studyKindFromContext(thread.context) === kind) : list);
       setError(null);
     } catch (e) {
       setError((e as ApiError).message);
     }
-  }, []);
+  }, [kind]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -44,7 +52,7 @@ export default function HistoryScreen() {
    * a conversation with a patient in it.
    */
   const reopen = (thread: MarkConversation) => {
-    router.push({ pathname: '/mark', params: { conversationId: String(thread.id) } });
+    router.push({ pathname: kind ? '/study-replay' : '/mark', params: { conversationId: String(thread.id) } });
   };
 
   const styles = StyleSheet.create({
@@ -56,52 +64,57 @@ export default function HistoryScreen() {
 
   return (
     <View style={g.screen}>
-      <Stack.Screen options={{ title: t('history.title') }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: 16, gap: 12 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            tintColor={colors.blue}
-            onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
-          />
-        }
-      >
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Stack.Screen options={{ title: t(kind === 'flashcards' ? 'quiz.myCards' : kind ? 'quiz.myQuizzes' : 'history.title') }} />
+      {threads?.length === 0 && !error ? (
+        <EmptyContent
+          icon={kind === 'flashcards' ? Layers : kind ? ClipboardList : MessageSquare}
+          title={t(kind ? 'quiz.emptySavedSets' : 'history.empty')}
+        />
+      ) : (
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={{ padding: 16, gap: 12 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              tintColor={colors.blue}
+              onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
+            />
+          }
+        >
+          {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        {threads === null && !error ? <ActivityIndicator color={colors.blue} /> : null}
+          {threads === null && !error ? <ActivityIndicator color={colors.blue} /> : null}
 
-        {threads?.length === 0 ? (
-          <EmptyState title={t('history.empty')} />
-        ) : null}
+          {threads?.map(thread => {
+            const day = thread.last_message_at
+              ? formatDateLabel(toDateString(new Date(thread.last_message_at)), t, localeFor(language))
+              : null;
+            const spoken = thread.modality === 'voice';
+            const skillName = thread.patient ? t('skills.patient_simulator') : thread.skill?.name;
+            const format = studyKindFromContext(thread.context);
 
-        {threads?.map(thread => {
-          const day = thread.last_message_at
-            ? formatDateLabel(toDateString(new Date(thread.last_message_at)), t, localeFor(language))
-            : null;
-          const spoken = thread.modality === 'voice';
-
-          return (
-            <AppCard key={thread.id} onPress={() => reopen(thread)}>
-              <View style={styles.row}>
-                {spoken
-                  ? <Mic size={19} color={colors.indigo} />
-                  : <MessageSquare size={19} color={colors.blue} />}
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.title} numberOfLines={1}>
-                    {thread.title ?? thread.skill?.name ?? `#${thread.id}`}
-                  </Text>
-                  <Text style={styles.meta} numberOfLines={1}>
-                    {[thread.skill?.name, day, thread.context].filter(Boolean).join(' · ')}
-                  </Text>
+            return (
+              <AppCard key={thread.id} onPress={() => reopen(thread)}>
+                <View style={styles.row}>
+                  {kind === 'flashcards' ? <Layers size={19} color={colors.blue} /> : kind ? <ClipboardList size={19} color={colors.blue} /> : spoken
+                    ? <Mic size={19} color={colors.indigo} />
+                    : <MessageSquare size={19} color={colors.blue} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.title} numberOfLines={1}>
+                      {thread.patient?.name ?? thread.title ?? skillName ?? `#${thread.id}`}
+                    </Text>
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {[format ? t(studyKindLabels[format]) : skillName, day, format ? null : thread.context].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                  {kind ? <Play size={18} color={colors.blue} /> : <Badge label={spoken ? t('setup.modeVoice') : t('setup.modeText')} tone={spoken ? 'indigo' : 'blue'} />}
                 </View>
-                <Badge label={spoken ? t('setup.modeVoice') : t('setup.modeText')} tone={spoken ? 'indigo' : 'blue'} />
-              </View>
-            </AppCard>
-          );
-        })}
-      </ScrollView>
+              </AppCard>
+            );
+          })}
+        </ScrollView>
+      )}
     </View>
   );
 }
