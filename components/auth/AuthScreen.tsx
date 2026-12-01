@@ -219,7 +219,7 @@ export function AuthScreen() {
           <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1, gap: 7 }}>
             <Image source={require('../../assets/icon.png')} style={a.logo} />
             <View style={{ alignItems: 'center', gap: 3 }}>
-              <Text style={a.brand}>ABC Doctor</Text>
+              <Text style={a.brand}>ABC Doctors</Text>
               <Text style={a.subtitle}>AI asistent za medicinsko učenje</Text>
               <Text style={a.suiteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                 <Text style={a.cognipulseText}>Cognipulse.ai</Text>
@@ -299,7 +299,7 @@ export function AuthScreen() {
           style={[StyleSheet.absoluteFill, a.transition, { backgroundColor: colors.background, transform: [{ translateX: transitionX }] }]}
         >
           <Image source={require('../../assets/icon.png')} style={a.transitionLogo} />
-          <Text style={[a.transitionText, { color: colors.text }]}>ABC Doctor</Text>
+          <Text style={[a.transitionText, { color: colors.text }]}>ABC Doctors</Text>
         </Animated.View>
       </KeyboardAvoidingView>
     );
@@ -313,7 +313,7 @@ export function AuthScreen() {
         <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1, gap: 7, transform: [{ translateY: -22 }] }}>
           <Image source={require('../../assets/icon.png')} style={a.logo} />
           <View style={{ alignItems: 'center', gap: 3 }}>
-            <Text style={a.brand}>ABC Doctor</Text>
+            <Text style={a.brand}>ABC Doctors</Text>
             <Text style={a.subtitle}>AI asistent za medicinsko učenje</Text>
             <Text style={a.suiteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
               <Text style={a.cognipulseText}>Cognipulse.ai</Text>
@@ -406,7 +406,7 @@ export function AuthScreen() {
         ]}
       >
         <Image source={require('../../assets/icon.png')} style={a.transitionLogo} />
-        <Text style={[a.transitionText, { color: colors.text }]}>ABC Doctor</Text>
+        <Text style={[a.transitionText, { color: colors.text }]}>ABC Doctors</Text>
       </Animated.View>
     </KeyboardAvoidingView>
   );

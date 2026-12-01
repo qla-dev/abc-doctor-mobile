@@ -1,4 +1,5 @@
 import { createMMKV } from 'react-native-mmkv';
+import { quizAccuracy, type QuizScore } from '@/lib/learningProgress';
 import type { FlashcardRating, QuizResultRecord } from '@/types';
 import { resetLearningProgress } from '@/stores/learningActivity';
 
@@ -72,12 +73,11 @@ export const QuizHistory = {
     // Newest first, capped: a study history is read from the top and never paged back years.
     writeJson(KEYS.quizHistory, [result, ...QuizHistory.all()].slice(0, 100));
   },
-  accuracy: () => {
+  accuracy: (...scores: (QuizScore | undefined)[]) => {
     const history = QuizHistory.all();
-    if (history.length === 0) return null;
-    const asked = history.reduce((total, record) => total + record.totalQuestions, 0);
-    const right = history.reduce((total, record) => total + record.score, 0);
-    return asked === 0 ? null : Math.round((right / asked) * 100);
+    const answered = history.reduce((total, record) => total + record.totalQuestions, 0);
+    const correct = history.reduce((total, record) => total + record.score, 0);
+    return quizAccuracy({ answered, correct }, ...scores);
   },
 };
 
@@ -107,6 +107,7 @@ export type StoredReview = {
 
 export const Reviews = {
   all: () => readJson<Record<string, StoredReview>>(KEYS.reviews, {}),
+  count: () => Object.values(Reviews.all()).reduce((total, card) => total + Math.max(1, card.reps ?? 0), 0),
   get: (cardId: string) => Reviews.all()[cardId],
   save: (review: StoredReview) => {
     const current = Reviews.all();

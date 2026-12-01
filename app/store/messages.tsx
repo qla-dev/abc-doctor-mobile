@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { MessageCircle, Check } from 'lucide-react-native';
+import { MessageCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { AppButton } from '@/components/common/AppButton';
+import { PurchaseScreen } from '@/components/common/PurchaseScreen';
 import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
-import { buyMessages, MESSAGE_PRODUCTS, PurchaseCancelledError, purchasesAvailable } from '@/lib/purchases';
-import { createGlobalStyles } from '@/theme/styles';
+import { buyMessages, MESSAGE_PRODUCTS, PurchaseCancelledError } from '@/lib/purchases';
 
 export default function MessagesScreen() {
   const { colors } = useTheme();
@@ -15,7 +14,6 @@ export default function MessagesScreen() {
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
   const invalidate = useInvalidatePurchaseState();
-  const g = createGlobalStyles(colors);
 
   const [selected, setSelected] = useState(MESSAGE_PRODUCTS[0].productId);
   const [buying, setBuying] = useState(false);
@@ -39,11 +37,11 @@ export default function MessagesScreen() {
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={g.screen}
-      contentContainerStyle={[g.scrollContent, { paddingTop: 8 }]}
-      showsVerticalScrollIndicator={false}
+    <PurchaseScreen
+      buyLabel={`Kupi ${product.messages} poruka · ${priceLabel(prices.data, selected, product.listPrice)}`}
+      buying={buying}
+      error={error}
+      onBuy={() => void handleBuy()}
     >
       <View style={s.hero}>
         <View style={[s.heroIcon, { backgroundColor: colors.blue + '18' }]}>
@@ -51,7 +49,7 @@ export default function MessagesScreen() {
         </View>
         <Text style={[s.heroTitle, { color: colors.text }]}>Dopuna poruka</Text>
         <Text style={[s.heroDesc, { color: colors.muted }]}>
-          Svaka poruka je jedan odgovor AI doktora u tekstualnom razgovoru.
+          Svaka poruka je jedan odgovor MarkAI u tekstualnom razgovoru.
         </Text>
         {state != null && (
           <Text style={[s.balance, { color: colors.secondaryText }]}>
@@ -84,19 +82,7 @@ export default function MessagesScreen() {
           </Pressable>
         );
       })}
-
-      <View style={s.footer}>
-        {error ? <Text style={{ color: colors.red, fontSize: 13, fontWeight: '600', textAlign: 'center', marginBottom: 8 }}>{error}</Text> : null}
-        {!purchasesAvailable() ? <Text style={{ color: colors.orange, fontSize: 13, fontWeight: '600', textAlign: 'center', marginBottom: 8 }}>Kupovina nije dostupna u ovom okruženju.</Text> : null}
-        <AppButton
-          label={buying ? 'Kupovina…' : `Kupi ${product.messages} poruka · ${priceLabel(prices.data, selected, product.listPrice)}`}
-          onPress={() => void handleBuy()}
-          disabled={buying || !purchasesAvailable()}
-          icon={buying ? <ActivityIndicator color="#FFF" size="small" /> : undefined}
-          full
-        />
-      </View>
-    </ScrollView>
+    </PurchaseScreen>
   );
 }
 
@@ -113,5 +99,4 @@ const s = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardTag: { fontSize: 12, fontWeight: '600' },
   cardPrice: { fontSize: 17, fontWeight: '800' },
-  footer: { paddingTop: 8 },
 });

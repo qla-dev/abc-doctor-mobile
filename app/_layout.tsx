@@ -17,6 +17,7 @@ import { PracticeLogin } from '@/components/mark/PracticeLogin';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { StreakSheetProvider } from '@/components/common/StreakSheet';
 import { configurePurchases, purchasesAvailable, identifyUser } from '@/lib/purchases';
 import { useOTAUpdate } from '@/hooks/useOTAUpdate';
 import { useLearningXpSync } from '@/hooks/useDailyChallenge';
@@ -147,7 +148,9 @@ function AuthGate() {
   return (
     <BottomSheetModalProvider>
       <ErrorBoundary>
-        <RootStack />
+        <StreakSheetProvider>
+          <RootStack />
+        </StreakSheetProvider>
       </ErrorBoundary>
     </BottomSheetModalProvider>
   );

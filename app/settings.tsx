@@ -1,8 +1,8 @@
 import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
-import { ChevronRight, Crown, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound } from 'lucide-react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { ChartNoAxesCombined, ChevronRight, Crown, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -13,7 +13,7 @@ import { SectionHeader } from '@/components/common/SectionHeader';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { LearningProgress } from '@/components/common/LearningProgress';
-import { QuizHistory, resetAll } from '@/services/storage';
+import { resetAll } from '@/services/storage';
 import { Auth, type AccountInfo, type SignInMethod } from '@/services/auth';
 import { SignInMethodRow } from '@/components/auth/SignInMethodRow';
 import type { ThemeMode } from '@/theme/colors';
@@ -21,6 +21,8 @@ import { usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchas
 import { apiRequest } from '@/lib/api';
 import { useAppPreferencesStore } from '@/stores/appPreferencesStore';
 import { canUseLiquidGlass } from '@/lib/liquidGlass';
+import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
+import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
 
 function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string; onSaved: (name: string) => void; onCancel: () => void }) {
   const { colors } = useTheme();
@@ -76,10 +78,22 @@ function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string
 }
 
 export default function SettingsScreen() {
+  const { streakDay, streakSelection } = useLocalSearchParams<{ streakDay?: string; streakSelection?: string }>();
   const { user, signOut } = useAuth();
   const { colors, mode, setMode } = useTheme();
   const { t, language, setLanguage, languages } = useLanguage();
   const router = useRouter();
+  const nativeHeader = useNativeIOSHeadersActive();
+  const progressTitle = t('progress.title');
+  const closeLabel = t('common.close');
+  const closeProfile = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+  const openProgress = () => {
+    void Haptics.selectionAsync();
+    router.navigate('/progress');
+  };
   const { data: purchaseState } = usePurchaseState();
   const invalidatePurchases = useInvalidatePurchaseState();
   const glassEnabled = useAppPreferencesStore(s => s.liquidGlassTabBarEnabled);
@@ -106,12 +120,9 @@ export default function SettingsScreen() {
     { value: 'dark', label: t('settings.dark'), icon: Moon },
   ];
 
-  const accuracy = QuizHistory.accuracy();
-
   const styles = StyleSheet.create({
-    statRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 },
-    statLabel: { color: colors.muted, fontSize: 13.5 },
-    statValue: { color: colors.text, fontSize: 13.5, fontWeight: '700' },
+    glassRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    glassControl: { alignSelf: 'stretch', justifyContent: 'center', minHeight: 44 },
   });
 
   const confirmReset = () => {
@@ -133,10 +144,38 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView
+      key={streakSelection}
       contentInsetAdjustmentBehavior="automatic"
       style={g.screen} contentContainerStyle={g.scrollContent} showsVerticalScrollIndicator={false}>
-      <Stack.Screen options={{ title: t('common.profile') }} />
-      <LearningProgress key={studyRevision} />
+      <Stack.Screen options={{
+        title: t('common.profile'),
+        headerBackVisible: false,
+        unstable_headerLeftItems: nativeHeader ? () => [createNativeHeaderIconButtonItem({
+          sfSymbol: 'xmark',
+          accessibilityLabel: closeLabel,
+          identifier: 'profile-close',
+          tintColor: colors.blue,
+          onPress: closeProfile,
+        })] : undefined,
+        headerLeft: nativeHeader ? undefined : () => (
+          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={10} onPress={closeProfile}>
+            <X size={22} color={colors.blue} />
+          </Pressable>
+        ),
+        unstable_headerRightItems: nativeHeader ? () => [createNativeHeaderIconButtonItem({
+          sfSymbol: 'chart.line.uptrend.xyaxis',
+          accessibilityLabel: progressTitle,
+          identifier: 'progress',
+          tintColor: colors.blue,
+          onPress: openProgress,
+        })] : undefined,
+        headerRight: nativeHeader ? undefined : () => (
+          <Pressable accessibilityRole="button" accessibilityLabel={progressTitle} hitSlop={10} onPress={openProgress}>
+            <ChartNoAxesCombined size={22} color={colors.blue} />
+          </Pressable>
+        ),
+      }} />
+      <LearningProgress key={studyRevision} streakDay={streakDay} />
 
       {/* ── Korisničko ime ─────────────────────────────────── */}
       <SectionHeader title="Korisničko ime" />
@@ -260,20 +299,22 @@ export default function SettingsScreen() {
 
       <SectionHeader title={t('common.theme')} />
       <AppCard>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={styles.glassRow}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>{t('settings.liquidGlass')}</Text>
             <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>
               {t(glassAvailable ? 'settings.liquidGlassDescription' : 'settings.liquidGlassUnavailable')}
             </Text>
           </View>
-          <Switch
-            accessibilityLabel={t('settings.liquidGlass')}
-            value={glassAvailable && glassEnabled}
-            disabled={!glassAvailable}
-            trackColor={{ true: colors.blue, false: colors.input }}
-            onValueChange={enabled => { void Haptics.selectionAsync(); setGlassEnabled(enabled); }}
-          />
+          <View style={styles.glassControl}>
+            <Switch
+              accessibilityLabel={t('settings.liquidGlass')}
+              value={glassAvailable && glassEnabled}
+              disabled={!glassAvailable}
+              trackColor={{ true: colors.blue, false: colors.input }}
+              onValueChange={enabled => { void Haptics.selectionAsync(); setGlassEnabled(enabled); }}
+            />
+          </View>
         </View>
       </AppCard>
       <List>
@@ -305,14 +346,6 @@ export default function SettingsScreen() {
           />
         ))}
       </List>
-
-      <SectionHeader title={t('progress.title')} />
-      <AppCard>
-        <View style={styles.statRow}>
-          <Text style={styles.statLabel}>{t('progress.accuracy')}</Text>
-          <Text style={styles.statValue}>{accuracy === null ? '—' : `${accuracy}%`}</Text>
-        </View>
-      </AppCard>
 
       <SectionHeader title={t('settings.data')} />
       <AppButton label={t('settings.reset')} tone="danger" onPress={confirmReset} full />

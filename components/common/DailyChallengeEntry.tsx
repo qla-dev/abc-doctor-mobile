@@ -11,6 +11,8 @@ export function DailyChallengeEntry() {
   const { t } = useLanguage();
   const { colors } = useTheme();
   const challenge = daily.data?.challenge;
+  const progress = daily.data?.progress;
+  const xp = progress ? Math.min(progress.today_xp, progress.xp_goal) : 0;
 
   const open = () => {
     if (daily.isError) { void daily.refetch(); return; }
@@ -32,14 +34,20 @@ export function DailyChallengeEntry() {
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{t('challenge.title')}</Text>
             <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>{challenge?.title ?? t(daily.isError ? 'common.retry' : daily.isPending ? 'challenge.loading' : 'challenge.unavailable')}</Text>
           </View>
-          {daily.isPending ? <ActivityIndicator color={colors.orange} /> : <ChevronRight size={17} color={colors.muted} />}
+          {daily.isPending ? <ActivityIndicator color={colors.orange} /> : progress ? (
+            <View
+              accessible
+              accessibilityLabel={t('challenge.status', {
+                xp, goal: progress.xp_goal,
+                challenge: t(daily.data?.completed_today ? 'challenge.statusDone' : 'challenge.statusIncomplete'),
+              })}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+            >
+              <Flame size={15} color={colors.orange} />
+              <Text style={{ color: colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] }}>{xp} / {progress.xp_goal} XP</Text>
+            </View>
+          ) : <ChevronRight size={17} color={colors.muted} />}
         </View>
-        {daily.data ? (
-          <View style={{ marginTop: 11, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Flame size={15} color={colors.orange} />
-            <Text style={{ color: colors.muted, fontSize: 12 }}>{t('challenge.status', { xp: Math.min(daily.data.progress.today_xp, daily.data.progress.xp_goal), goal: daily.data.progress.xp_goal, challenge: t(daily.data.completed_today ? 'challenge.quizDone' : 'challenge.quizPending') })}</Text>
-          </View>
-        ) : null}
       </AppCard>
       {daily.data?.history.length ? (
         <Text accessibilityRole="link" onPress={() => router.push('/daily-challenge')} style={{ color: colors.blue, paddingVertical: 5, paddingHorizontal: 3, fontSize: 13, alignSelf: 'flex-start' }}>{t('challenge.history')}</Text>

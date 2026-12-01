@@ -1,14 +1,13 @@
-import { useCallback, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Check, Layers, ListChecks, MessageCircle } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { CalendarCheck, Layers, ListChecks, MessageCircle } from 'lucide-react-native';
 import { useLanguage } from '@/context/LanguageContext';
-import { activityXp, dailyXpGoal, levelForXp } from '@/lib/learningProgress';
+import { activityXp, dailyXpGoal, learningDate, learningDay, learningDayFromDateString, levelForXp } from '@/lib/learningProgress';
 import { useDailyChallenge } from '@/hooks/useDailyChallenge';
-import { readLearningProgress, subscribeToLearningProgress } from '@/stores/learningActivity';
+import { useLearningProgressSnapshot } from '@/hooks/useLearningProgressSnapshot';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppCard } from './AppCard';
-import { StudyStats } from './StudyStats';
+import { StreakWeeks } from './StreakWeeks';
 
 const activities = [
   { key: 'questions', icon: MessageCircle, tone: 'blue' },
@@ -16,31 +15,40 @@ const activities = [
   { key: 'flashcards', icon: Layers, tone: 'indigo' },
 ] as const;
 
-export function LearningProgress() {
+export function LearningProgress({ streakDay }: { streakDay?: string }) {
   const { t, language } = useLanguage();
   const { colors } = useTheme();
   const daily = useDailyChallenge();
   const server = daily.data?.progress;
-  const [progress, setProgress] = useState(readLearningProgress);
-  useFocusEffect(useCallback(() => {
-    const refresh = () => setProgress(readLearningProgress());
-    refresh();
-    const appState = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
-    const activity = subscribeToLearningProgress(refresh);
-    return () => { appState.remove(); activity.remove(); };
-  }, []));
+  const progress = useLearningProgressSnapshot();
+  const initialDay = learningDayFromDateString(streakDay);
+  const [selectedDay, setSelectedDay] = useState(initialDay);
+  const today = server?.week.find(day => day.today)?.day ?? learningDay(new Date());
+  const day = selectedDay ?? today;
+  const selectedDate = learningDate(day);
+  const dayLabel = new Intl.DateTimeFormat(language, {
+    day: 'numeric', month: 'short', year: selectedDate.getUTCFullYear() === learningDate(today).getUTCFullYear() ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).format(selectedDate);
+  const localXp = progress.xpByDay[day];
+  const serverXp = day === today ? server?.today_xp : server?.xp_by_day && (server.xp_by_day[day] ?? 0);
+  const dayXp = Math.max(localXp ?? 0, serverXp ?? 0);
+  const xpKnown = day >= today || localXp !== undefined || serverXp !== undefined;
+  const activity = progress.activityByDay[day];
+  const countsKnown = xpKnown && dayXp === (activity?.xp ?? 0);
+  const challengeCompleted = day === today
+    ? daily.data?.completed_today
+    : daily.data?.history.some(attempt => attempt.day === selectedDate.toISOString().slice(0, 10));
+  const challengeCount = challengeCompleted === undefined ? '—' : `${Number(challengeCompleted)}/1`;
 
-  const weekdays = new Intl.DateTimeFormat(language, { weekday: 'short', timeZone: 'UTC' });
-  const dates = new Intl.DateTimeFormat(language, { dateStyle: 'full', timeZone: 'UTC' });
   const xp = Math.max(server?.xp ?? 0, progress.xp);
   const { level, xpInLevel, levelGoal } = levelForXp(xp);
-  const week = server?.week.map(day => ({ ...day, date: new Date(day.day * 86_400_000) }))
-    ?? progress.week.map(day => ({ ...day, active: false }));
 
   function meter(label: string, value: number, goal: number, color: string) {
-    const fraction = Math.min(1, value / goal);
+    const achieved = Math.min(value, goal);
+    const fraction = achieved / goal;
     return (
-      <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: goal, now: Math.min(value, goal) }}>
+      <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: goal, now: achieved }}>
         <View style={styles.line}>
           <Text style={[styles.body, { color: colors.text }]}>{label}</Text>
           <Text style={[styles.note, { color: colors.muted }]}>{value} / {goal} XP</Text>
@@ -53,49 +61,43 @@ export function LearningProgress() {
   }
 
   return (
-    <>
-      <StudyStats streak={server?.streak ?? 0} />
-      <AppCard>
-        <View style={styles.card}>
-          <View style={styles.line}>
-            <Text accessibilityRole="header" style={[styles.level, { color: colors.text }]}>{t('learning.level', { level })}</Text>
-            <Text style={[styles.xp, { color: colors.blue }]}>{xp} XP</Text>
-          </View>
-          {meter(t('learning.nextLevel'), xpInLevel, levelGoal, colors.blue)}
-          {meter(t('learning.dailyGoal'), Math.max(server?.today_xp ?? 0, progress.todayXp), dailyXpGoal, colors.green)}
-          <Text style={[styles.note, { color: colors.muted }]}>{t('challenge.status', {
-            xp: Math.min(dailyXpGoal, Math.max(server?.today_xp ?? 0, progress.todayXp)), goal: dailyXpGoal,
-            challenge: t(daily.data?.completed_today ? 'challenge.quizDone' : 'challenge.quizPending'),
-          })}</Text>
+    <AppCard>
+      <View style={styles.card}>
+        <View style={styles.line}>
+          <Text accessibilityRole="header" style={[styles.level, { color: colors.text }]}>{t('learning.level', { level })}</Text>
+          <Text style={[styles.xp, { color: colors.blue }]}>{xp} XP</Text>
+        </View>
+        <StreakWeeks progress={server} today={today} initialDay={initialDay} selectedDay={day} onSelectDay={setSelectedDay} />
+        {meter(t('learning.nextLevel'), xpInLevel, levelGoal, colors.blue)}
+        {meter(`${t('learning.dailyGoal')} · ${dayLabel}`, dayXp, dailyXpGoal, colors.green)}
+        <Text style={[styles.note, { color: colors.muted }]}>{t('challenge.status', {
+          xp: Math.min(dailyXpGoal, dayXp), goal: dailyXpGoal,
+          challenge: challengeCompleted === undefined
+            ? `${t('challenge.title')} —`
+            : t(challengeCompleted ? 'challenge.statusDone' : 'challenge.statusIncomplete'),
+        })}</Text>
 
+        <View style={[styles.activity, { borderColor: colors.separator }]}>
           <View style={styles.line}>
-            <Text style={[styles.body, { color: colors.text }]}>{t('learning.lastSeven')}</Text>
-            <Text style={[styles.note, { color: colors.muted }]}>{t('learning.bestStreak', { days: server?.best_streak ?? 0 })}</Text>
+            <CalendarCheck size={17} color={colors.orange} />
+            <Text style={[styles.body, styles.activityLabel, { color: colors.text }]}>{t('challenge.title')}</Text>
+            <Text style={[styles.count, { color: colors.text }]}>{challengeCount}</Text>
           </View>
-          <View style={styles.week}>
-            {week.map(day => (
-              <View key={day.date.getTime()} accessible accessibilityLabel={`${dates.format(day.date)}, ${t(day.active ? 'learning.activeDay' : 'learning.inactiveDay')}`} style={styles.day}>
-                <Text numberOfLines={1} style={[styles.note, { color: day.today ? colors.text : colors.muted }]}>{weekdays.format(day.date)}</Text>
-                <View style={[styles.dayMark, { backgroundColor: day.active ? colors.orange + '22' : colors.input, borderColor: day.today ? colors.orange : 'transparent' }]}>
-                  {day.active ? <Check size={15} color={colors.orange} /> : null}
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <View style={[styles.activity, { borderColor: colors.separator }]}>
-            {activities.map(({ key, icon: Icon, tone }) => (
+          <View style={[styles.activityDivider, { backgroundColor: colors.separator }]} />
+          {activities.map(({ key, icon: Icon, tone }) => {
+            const count = activity?.counts[key] ?? 0;
+            return (
               <View key={key} style={styles.line}>
                 <Icon size={17} color={colors[tone]} />
                 <Text style={[styles.body, styles.activityLabel, { color: colors.text }]}>{t(`learning.${key}`)}</Text>
                 <Text style={[styles.note, { color: colors.muted }]}>+{activityXp[key]} XP</Text>
-                <Text style={[styles.count, { color: colors.text }]}>{progress.counts[key]}</Text>
+                <Text style={[styles.count, { color: colors.text }]}>{countsKnown ? count : count ? `≥${count}` : '—'}</Text>
               </View>
-            ))}
-          </View>
+            );
+          })}
         </View>
-      </AppCard>
-    </>
+      </View>
+    </AppCard>
   );
 }
 
@@ -109,10 +111,8 @@ const styles = StyleSheet.create({
   note: { fontSize: 11, fontWeight: '600' },
   track: { height: 7, borderRadius: 4, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4 },
-  week: { flexDirection: 'row', justifyContent: 'space-between', gap: 3 },
-  day: { flexShrink: 1, minWidth: 27, alignItems: 'center', gap: 4 },
-  dayMark: { width: 27, height: 27, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   activity: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 11 },
+  activityDivider: { height: StyleSheet.hairlineWidth },
   activityLabel: { flex: 1 },
   count: { fontSize: 14, fontWeight: '800', minWidth: 27, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

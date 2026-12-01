@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
+import type { QuizScore } from '@/lib/learningProgress';
 import { readLearningXpDays, subscribeToLearningProgress } from '@/stores/learningActivity';
 
 type QuizQuestion = { prompt: string; options: string[] };
@@ -12,8 +13,19 @@ export type ChallengeReview = { title: string; day: string; questions: (QuizQues
 export type ChallengeStatus = {
   challenge: DailyChallenge | null;
   completed_today: boolean;
+  quiz_score?: QuizScore;
   history: ChallengeListing[];
-  progress: { xp: number; level: number; today_xp: number; xp_goal: number; streak: number; best_streak: number; week: { day: number; active: boolean; today: boolean }[] };
+  progress: {
+    xp: number;
+    level: number;
+    today_xp: number;
+    xp_goal: number;
+    streak: number;
+    best_streak: number;
+    xp_by_day?: Record<number, number>;
+    streak_days?: number[];
+    week: { day: number; active: boolean; today: boolean }[];
+  };
 };
 type Rank = { rank: number | null; alias: string; self: boolean; xp: number; level: number; best_streak: number };
 type Rankings = { streak: Rank[]; level: Rank[] };

@@ -36,7 +36,7 @@ export function PracticeLogin() {
       }}
     >
       <Text style={{ color: colors.text, fontSize: 28, fontWeight: "700" }}>
-        ABC Doctor
+        ABC Doctors
       </Text>
       <Text style={{ color: colors.muted }}>
         Sign in with the account provided by your administrator.

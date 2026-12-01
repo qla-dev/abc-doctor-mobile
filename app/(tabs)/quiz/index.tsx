@@ -1,23 +1,25 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { CheckCheck, Clock, Crosshair, GraduationCap, Layers, ListChecks, MessageSquareText, MessagesSquare, CircleUserRound, Shuffle, Sliders } from 'lucide-react-native';
+import { Clock, Crosshair, GraduationCap, Shuffle, Sliders } from 'lucide-react-native';
 import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
+import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { AppCard } from '@/components/common/AppCard';
 import { Badge } from '@/components/common/Badge';
+import { ChoiceCards } from '@/components/common/ChoiceCards';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { SectionIntro } from '@/components/common/SectionIntro';
-import { ChoiceCards, type Choice } from '@/components/common/ChoiceCards';
-import { AppButton } from '@/components/common/AppButton';
-import { QUIZ_QUESTIONS_DATA } from '@/data/quizzesData';
 import { DailyChallengeEntry } from '@/components/common/DailyChallengeEntry';
-
-type TestKind = 'flashcards' | 'multiple' | 'truefalse' | 'open';
+import { StudyHistorySkeleton } from '@/components/common/StudyHistorySkeleton';
+import { useStudyHistory } from '@/hooks/useStudyHistory';
+import { TestSetupSheet, testFormats } from '@/components/mark/TestSetupSheet';
+import { makeTestStudyContext, studyCountsForKind, studyKindLabels, studySetSize, testModeLabels, type StudyKind, type TestMode } from '@/lib/handbookStudy';
+import { Mark } from '@/services/mark';
 
 export default function QuizScreen() {
   const { colors } = useTheme();
@@ -25,42 +27,64 @@ export default function QuizScreen() {
 
   const bottomPad = useTabScrollPadding();
   const leaderboard = useLeaderboardControl();
+  const historyProfile = useHistoryProfileControls();
   const usesNativeHeader = useScreenHeader({ title: t('tabs.tests'),
     left: [leaderboard.native],
-    right: [
-      { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
+    right: historyProfile.native,
   });
   const g = createGlobalStyles(colors);
 
-  const [kind, setKind] = useState<TestKind>('flashcards');
-
-  const kinds: Choice<TestKind>[] = [
-    { value: 'flashcards', label: t('quiz.flashcards'), hint: t('quiz.flashcardsHint'), tone: 'blue',
-      icon: p => <Layers {...p} /> },
-    { value: 'multiple', label: t('quiz.multipleChoice'), hint: t('quiz.multipleChoiceHint'), tone: 'indigo',
-      icon: p => <ListChecks {...p} /> },
-    { value: 'truefalse', label: t('quiz.trueFalse'), hint: t('quiz.trueFalseHint'), tone: 'green',
-      icon: p => <CheckCheck {...p} /> },
-    { value: 'open', label: t('quiz.openQuestion'), hint: t('quiz.openQuestionHint'), tone: 'orange',
-      icon: p => <MessageSquareText {...p} /> },
-  ];
+  const [setup, setSetup] = useState<Exclude<TestMode, 'quick'> | null>(null);
+  const [kind, setKind] = useState<StudyKind>('flashcards');
+  const quickPending = useRef(false);
+  const [startingQuick, setStartingQuick] = useState(false);
+  const [quickError, setQuickError] = useState('');
+  const saved = useStudyHistory(kind);
+  const savedCount = kind === 'flashcards'
+    ? saved.data?.reduce((total, thread) => total + (thread.study_item_count ?? 0), 0)
+    : saved.data?.length;
+  const { Icon: SavedIcon, tone: savedTone } = testFormats[kind];
+  const savedTint = colors[savedTone];
 
   const modes = [
-    { key: 'quick', label: t('quiz.quickFire'), icon: Shuffle, tint: colors.blue, count: 10 },
-    { key: 'topic', label: t('quiz.byTopic'), icon: GraduationCap, tint: colors.indigo, count: 20 },
-    { key: 'exam', label: t('quiz.examMode'), icon: Clock, tint: colors.orange, count: 40 },
-    { key: 'weak', label: t('quiz.weakAreas'), icon: Crosshair, tint: colors.red, count: 15 },
-    { key: 'custom', label: t('quiz.custom'), icon: Sliders, tint: colors.green, count: 0 },
-  ];
+    { key: 'quick', icon: Shuffle, tint: colors.blue, xp: 10 },
+    { key: 'topic', icon: GraduationCap, tint: colors.indigo, xp: 10 },
+    { key: 'exam', icon: Clock, tint: colors.orange, xp: 40 },
+    { key: 'weak', icon: Crosshair, tint: colors.red, xp: 10 },
+    { key: 'custom', icon: Sliders, tint: colors.green },
+  ] as const;
+
+  const startQuick = async () => {
+    if (quickPending.current) return;
+    quickPending.current = true;
+    setStartingQuick(true);
+    setQuickError('');
+    try {
+      const context = makeTestStudyContext('quick', {}, studyCountsForKind(kind));
+      const thread = await Mark.startConversation('study_buddy', 'text', t('quiz.quickFire'), context);
+      router.push({
+        pathname: '/mark',
+        params: {
+          conversationId: String(thread.id),
+          seed: kind === 'flashcards' ? t('quiz.testSetup.seedCards', { count: studySetSize }) : t('quiz.testSetup.seed'),
+          quiz: '1',
+        },
+      });
+    } catch (failure) {
+      setQuickError((failure as Error).message);
+    } finally {
+      quickPending.current = false;
+      setStartingQuick(false);
+    }
+  };
 
   const styles = StyleSheet.create({
     formatScroller: { marginTop: 2, marginHorizontal: -g.scrollContent.paddingHorizontal },
     modeRow: { flexDirection: 'row', alignItems: 'center', gap: 13 },
     iconWrap: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    modeText: { flex: 1, minWidth: 0 },
     modeLabel: { color: colors.text, fontSize: 15.5, fontWeight: '700' },
-    modeSub: { color: colors.muted, fontSize: 12.5, marginTop: 2 },
-    bankNote: { color: colors.muted, fontSize: 12.5, lineHeight: 18 },
+    modeSubtitle: { color: colors.muted, fontSize: 12.5, marginTop: 2 },
   });
 
   return (
@@ -68,15 +92,7 @@ export default function QuizScreen() {
       <FallbackTabHeader
         title={t('tabs.tests')}
         left={[leaderboard.fallback]}
-        right={[{
-          icon: <MessagesSquare size={21} color={colors.blue} />,
-          accessibilityLabel: t('history.title'),
-          onPress: () => router.push('/history'),
-        }, {
-          icon: <CircleUserRound size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.profile'),
-          onPress: () => router.push('/settings'),
-        }]}
+        right={historyProfile.fallback}
       />
       <ScrollView
         style={{ flex: 1 }}
@@ -87,54 +103,61 @@ export default function QuizScreen() {
           <SectionIntro subtitle={t('quiz.subtitle')} />
           <DailyChallengeEntry />
           <SectionHeader title={t('quiz.chooseType')} />
-
           <View style={styles.formatScroller}>
-            <ChoiceCards options={kinds} value={kind} onChange={setKind} horizontalPadding={g.scrollContent.paddingHorizontal} singleLineLabels />
+            <ChoiceCards
+              value={kind}
+              onChange={setKind}
+              horizontalPadding={g.scrollContent.paddingHorizontal}
+              singleLineLabels
+              snap
+              selectedFirst
+              options={(['flashcards', 'multiple', 'truefalse', 'open'] as const).map(value => {
+                const { Icon, hint, tone } = testFormats[value];
+                return { value, label: t(studyKindLabels[value]), hint: t(hint), tone, icon: props => <Icon {...props} /> };
+              })}
+            />
           </View>
 
-          <SectionHeader title={t('quiz.start')} />
-          <AppCard onPress={() => router.push({ pathname: '/history', params: { studyKind: kind } })}>
-            <View style={styles.modeRow}>
-              <View style={[styles.iconWrap, { backgroundColor: colors.blue + '22' }]}>
-                {kind === 'flashcards' ? <Layers size={21} color={colors.blue} /> : <ListChecks size={21} color={colors.blue} />}
+          {saved.isPending ? <StudyHistorySkeleton shortcut /> : (
+            <AppCard onPress={() => router.push({ pathname: '/history', params: { studyKind: kind } })}>
+              <View style={styles.modeRow}>
+                <View style={[styles.iconWrap, { backgroundColor: savedTint + '22' }]}>
+                  <SavedIcon size={21} color={savedTint} />
+                </View>
+                <View style={styles.modeText}>
+                  <Text style={styles.modeLabel}>{t(kind === 'flashcards' ? 'quiz.myCards' : 'quiz.myQuizzes')}</Text>
+                </View>
+                {savedCount !== undefined ? <View><Badge label={String(savedCount)} tone="blue" /></View> : null}
               </View>
-              <Text style={styles.modeLabel}>{t(kind === 'flashcards' ? 'quiz.myCards' : 'quiz.myQuizzes')}</Text>
-            </View>
-          </AppCard>
+            </AppCard>
+          )}
           {modes.map(mode => {
             const Icon = mode.icon;
             return (
               <AppCard
                 key={mode.key}
-                onPress={() => router.push(kind === 'flashcards'
-                  ? { pathname: '/flashcards', params: { mode: mode.key } }
-                  : { pathname: '/quiz/player', params: { mode: mode.key, kind } })}
+                onPress={() => {
+                  if (mode.key === 'quick') void startQuick();
+                  else if (!quickPending.current) setSetup(mode.key);
+                }}
               >
                 <View style={styles.modeRow}>
                   <View style={[styles.iconWrap, { backgroundColor: mode.tint + '22' }]}>
                     <Icon size={21} color={mode.tint} />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.modeLabel}>{mode.label}</Text>
-                    <Text style={styles.modeSub}>
-                      {mode.count > 0 ? `${mode.count} ${t('quiz.title').toLowerCase()}` : t('quiz.custom')}
-                    </Text>
+                  <View style={styles.modeText}>
+                    <Text style={styles.modeLabel}>{t(testModeLabels[mode.key])}</Text>
+                    <Text style={styles.modeSubtitle}>{'xp' in mode ? `${mode.xp} XP` : t('quiz.customXp')}</Text>
                   </View>
-                  {mode.count > 0 ? <Badge label={String(mode.count)} tone="blue" /> : null}
+                  {mode.key === 'quick' && startingQuick ? <ActivityIndicator color={mode.tint} /> : null}
                 </View>
               </AppCard>
             );
           })}
-
-          <SectionHeader title={t('progress.recentQuizzes')} />
-          <AppCard>
-            <Text style={styles.bankNote}>
-              {QUIZ_QUESTIONS_DATA.length} vignettes in the bank across{' '}
-              {new Set(QUIZ_QUESTIONS_DATA.map(q => q.category)).size} categories.
-            </Text>
-          </AppCard>
+          {quickError ? <Text accessibilityRole="alert" style={{ color: colors.red }}>{quickError}</Text> : null}
         </View>
       </ScrollView>
+      {setup ? <TestSetupSheet key={setup} mode={setup} kind={kind} onClose={() => setSetup(null)} /> : null}
     </View>
   );
 }

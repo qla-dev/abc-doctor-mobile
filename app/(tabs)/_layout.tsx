@@ -15,12 +15,9 @@ function IosTabs() {
     <NativeTabs
         key={resolvedMode}
         tintColor={colors.blue}
-        backgroundColor={colors.card}
         iconColor={{ default: colors.muted, selected: colors.blue }}
         labelStyle={{ default: { color: colors.muted }, selected: { color: colors.blue } }}
-        blurEffect={resolvedMode === 'dark' ? 'systemMaterialDark' : 'systemMaterialLight'}
         labelVisibilityMode="labeled"
-        disableTransparentOnScrollEdge
         screenListeners={TAB_SCREEN_LISTENERS}
       >
         {/* `(home)` is a group, not a folder name: that is what keeps this tab's index at `/`,
@@ -33,7 +30,7 @@ function IosTabs() {
           <NativeTabs.Trigger.Icon sf={{ default: 'checklist', selected: 'checklist' } as any} />
           <NativeTabs.Trigger.Label>{t('tabs.tests')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
-        <NativeTabs.Trigger name="handbook">
+        <NativeTabs.Trigger name="handbook" disableAutomaticContentInsets>
           <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' } as any} />
           <NativeTabs.Trigger.Label>{t('tabs.handbook')}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>

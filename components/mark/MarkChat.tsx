@@ -26,6 +26,7 @@ import { createGlobalStyles } from '@/theme/styles';
 import { FallbackTabHeader } from '@/components/common/TabHeader';
 import { CONTENT_SNAP_POINTS, CustomBottomSheet, SheetContentFooter } from '@/components/common/Sheets';
 import { AppButton } from '@/components/common/AppButton';
+import { Badge } from '@/components/common/Badge';
 import { BottomScrollEdgeProvider, useBottomScrollEdgeRef } from '@/components/common/BottomScrollEdge';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
 import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
@@ -41,7 +42,7 @@ import { Practice } from '@/services/practice';
 import { MarkThinking, markReplyTypography } from '@/components/mark/MarkThinking';
 import { MarkQuizCard, readMarkQuiz } from '@/components/mark/MarkQuizCard';
 import { MarkComposerPill } from '@/components/mark/MarkComposerPill';
-import { studyKindFromContext, studyKindLabels } from '@/lib/handbookStudy';
+import { studyKindFromContext, studyKindLabels, studySetTarget, testModeLabels, testPlanFromContext } from '@/lib/handbookStudy';
 import { SkillSheet } from '@/components/mark/SkillSheet';
 import { MarkHistorySheet } from '@/components/mark/MarkHistorySheet';
 import { ApiError } from '@/lib/api';
@@ -91,6 +92,7 @@ export type MarkChatProps = {
   /** A question asked before the thread existed, delivered as its first turn. */
   seed?: string;
   quiz?: string;
+  generateNext?: string;
   /** An editable question brought in by a chat link. */
   initialDraft?: string;
   /** False when the text comes from somewhere else, such as the tab bar's search field. */
@@ -120,6 +122,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   autoVoice,
   seed,
   quiz,
+  generateNext,
   initialDraft = '',
   composer = true,
   header = true,
@@ -590,9 +593,22 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const thread = useMemo(() => [...messages, ...pending.filter(message => message.conversation_id === conversation?.id)], [messages, pending, conversation?.id]);
 
   const latest = messages[messages.length - 1];
-  const latestQuiz = messages.filter(message => message.role === 'assistant' && message.meta?.quiz).at(-1);
+  const generatedItems = messages.filter(message => message.role === 'assistant' && readMarkQuiz(message.meta?.quiz));
+  const latestQuiz = generatedItems.at(-1);
+  const testPlan = testPlanFromContext(conversation?.context);
   const studyKind = studyKindFromContext(conversation?.context) ?? readMarkQuiz(latestQuiz?.meta?.quiz)?.kind;
-  const studyLabel = studyKind ? t(studyKindLabels[studyKind]) : undefined;
+  const studyLabel = testPlan ? t(testModeLabels[testPlan.mode]) : studyKind ? t(studyKindLabels[studyKind]) : undefined;
+  const studyTarget = studySetTarget(conversation?.context);
+  const studyFinished = generatedItems.length >= studyTarget;
+  const nextKind = testPlan?.kinds[generatedItems.length % studyTarget] ?? studyKind;
+  const nextStudyLabel = t(nextKind === 'flashcards'
+    ? (studyFinished ? 'quiz.bonusCard' : 'flashcards.nextCard')
+    : (studyFinished ? 'quiz.bonusQuestion' : 'quiz.next'));
+  const continuedStudy = useRef(false);
+  useEffect(() => {
+    if (generateNext !== '1' || continuedStudy.current || !latestQuiz || !studyLabel) return;
+    if (submit(nextStudyLabel, 'text', true)) continuedStudy.current = true;
+  }, [generateNext, latestQuiz, nextStudyLabel, studyLabel, submit]);
   const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !seen.current.has(latest.id) ? latest.id : null;
   const typing = landing ?? typingId;
 
@@ -700,15 +716,22 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
             {thread.map((message, index) => {
               const card = message.role === 'assistant' ? readMarkQuiz(message.meta?.quiz) : null;
               if (card) {
+                const isLatest = message.id === latestQuiz?.id;
                 return (
-                  <MarkQuizCard
-                    key={message.id}
-                    messageId={message.id}
-                    quiz={card}
-                    busy={pending.some(turn => turn.pending === 'sending' && turn.meta?.quiz_question === true)}
-                    disabled={busy || noMessages || calling || pending.some(turn => turn.pending !== 'local')}
-                    onNext={message.id === latestQuiz?.id ? () => submit(t(studyKind === 'flashcards' ? 'flashcards.nextCard' : 'quiz.next'), 'text', true) : undefined}
-                  />
+                  <View key={message.id} style={{ gap: 8 }}>
+                    {isLatest ? <Badge
+                      label={studyFinished ? t('quiz.setFinished') : t('quiz.setGenerated', { count: generatedItems.length, total: studyTarget })}
+                      tone={studyFinished ? 'green' : 'muted'}
+                    /> : null}
+                    <MarkQuizCard
+                      messageId={message.id}
+                      quiz={card}
+                      busy={pending.some(turn => turn.pending === 'sending' && turn.meta?.quiz_question === true)}
+                      disabled={busy || noMessages || calling || pending.some(turn => turn.pending !== 'local')}
+                      nextLabel={nextStudyLabel}
+                      onNext={isLatest ? () => submit(nextStudyLabel, 'text', true) : undefined}
+                    />
+                  </View>
                 );
               }
               // You wrote your own turns, so there is nothing left to reveal about them.
@@ -782,10 +805,10 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           onSkills={patient ? () => setSymptomsOpen(true) : conversation?.is_practice ? () => setPracticeOpen(true) : openSkills}
           onSkillDetails={openSkillDetails}
           skillLabel={skillLabel}
-          modePills={studyKind || caseTimerEndsAt || startOption === 'quick' || caseDifficulty ? (
+          modePills={studyLabel || caseTimerEndsAt || startOption === 'quick' || caseDifficulty ? (
             <>
-              {studyKind && studyLabel ? (
-                <MarkComposerPill label={studyLabel} onPress={() => openComposerDetails(studyLabel, t(`quiz.modeDetails.${studyKind}`))} />
+              {studyLabel ? (
+                <MarkComposerPill label={studyLabel} onPress={() => openComposerDetails(studyLabel, t(testPlan ? `quiz.testSetup.${testPlan.mode}` : `quiz.modeDetails.${studyKind}`))} />
               ) : null}
               {caseTimerEndsAt ? (
                 <CaseTimer key={caseTimerEndsAt} endsAt={caseTimerEndsAt} onDetails={() => openComposerDetails(t('setup.timer'), t('setup.timerDescription'))} />

@@ -1,11 +1,13 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
+import { useStreakControl } from '@/hooks/useStreakControl';
+import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
 import { SpecialtySearchField, SpecialtyCards } from '@/components/common/SpecialtyRow';
 import { SectionIntro } from '@/components/common/SectionIntro';
-import { Brain, Layers, MessagesSquare, CircleUserRound, Siren, TrendingUp } from 'lucide-react-native';
+import { Brain, Layers, Siren, TrendingUp } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
@@ -15,9 +17,13 @@ import { Badge } from '@/components/common/Badge';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { ProgressRing } from '@/components/common/ProgressRing';
 import { useHandbook } from '@/hooks/useHandbook';
-import { Progress } from '@/services/storage';
-import { useFocusEffect } from 'expo-router';
+import { useHorizontalSnap } from '@/hooks/useHorizontalSnap';
+import { studyKindFromContext, studyKindLabels, studySetProgress, studySetTarget, testModeLabels, testPlanFromContext } from '@/lib/handbookStudy';
+import { Mark } from '@/services/mark';
 import { useCallback, useState } from 'react';
+
+const RESUME_CARD_WIDTH = 220;
+const RESUME_CARD_GAP = 12;
 
 export default function HomeScreen() {
   const { colors } = useTheme();
@@ -32,13 +38,12 @@ export default function HomeScreen() {
   // The day is the store's, not this screen's: the control is on every tab and the day has to be
   // the same one on all of them. Nothing reads it yet — the calendar is a control without a
   // consumer, on purpose, until there is day-scoped content for it to move.
-  const leaderboard = useLeaderboardControl();
+  const streak = useStreakControl();
+  const historyProfile = useHistoryProfileControls();
   const usesNativeHeader = useScreenHeader({ title: t('common.appName'),
     nativeTitle: showBarTitle ? t('common.appName') : '',
-    left: [leaderboard.native],
-    right: [
-      { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
+    left: [streak.native],
+    right: historyProfile.native,
     nativeOptions: {
       headerLargeTitleEnabled: false,
       headerLargeTitleShadowVisible: false,
@@ -47,21 +52,41 @@ export default function HomeScreen() {
     },
   });
   const g = createGlobalStyles(colors);
+  const resumeSnap = useHorizontalSnap(RESUME_CARD_WIDTH + RESUME_CARD_GAP, g.scrollContent.paddingHorizontal);
 
-  // Re-read on focus: coming back from a review session must show the new counts, and these
-  // are synchronous MMKV reads so there is no loading state to manage.
-  const [progress, setProgress] = useState(Progress.all);
-  useFocusEffect(useCallback(() => setProgress(Progress.all()), []));
   const handbook = useHandbook();
-  const topics = handbook.data?.topics ?? [];
-  const resume = topics.find(topic => progress[topic.id] > 0 && progress[topic.id] < 100) ?? topics[0];
-  const highYield = topics.filter(topic => topic.highYieldRating >= 4).slice(0, 3);
+  const { data: studySets, refetch: refreshStudySets } = useQuery({
+    queryKey: ['unfinished-study-sets'],
+    queryFn: ({ signal }) => Mark.unfinishedStudySets(signal),
+  });
+  useFocusEffect(useCallback(() => { void refreshStudySets(); }, [refreshStudySets]));
+  const resumeCards = (studySets ?? []).flatMap(set => {
+    const kind = studyKindFromContext(set.context);
+    const plan = testPlanFromContext(set.context);
+    const count = set.study_item_count ?? 0;
+    const target = studySetTarget(set.context);
+    if ((!kind && !plan) || count < 1 || count >= target) return [];
+    const label = t(plan ? testModeLabels[plan.mode] : kind ? studyKindLabels[kind] : 'quiz.title');
+    return [{
+      conversationId: String(set.id), title: set.title ?? label, label,
+      detail: t('quiz.setGenerated', { count, total: target }), progress: studySetProgress(count, target),
+    }];
+  });
+  const topicsById = new Map(handbook.data?.topics.map(topic => [topic.id, topic]));
+  const latestTopics = (handbook.data?.latestTopicIds ?? []).flatMap(id => {
+    const topic = topicsById.get(id);
+    return topic ? [topic] : [];
+  });
 
   const styles = StyleSheet.create({
     greetingBlock: { paddingTop: 5 },
     greeting: { color: colors.text, fontSize: 34, fontWeight: '700' },
-    resumeTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginTop: 8 },
-    resumeSub: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 3, marginBottom: 12 },
+    resumeScroll: { marginHorizontal: -g.scrollContent.paddingHorizontal },
+    resumeRow: { paddingHorizontal: g.scrollContent.paddingHorizontal, gap: RESUME_CARD_GAP },
+    resumeCard: { width: RESUME_CARD_WIDTH, gap: 8 },
+    resumeTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
+    resumeSub: { color: colors.muted, fontSize: 13, lineHeight: 18, flex: 1 },
+    resumeFooter: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 'auto' },
     quickRow: { flexDirection: 'row', gap: 12 },
     quick: { flex: 1, alignItems: 'flex-start', gap: 9, padding: 14 },
     quickLabel: { color: colors.text, fontSize: 13.5, fontWeight: '700' },
@@ -74,16 +99,8 @@ export default function HomeScreen() {
     <View style={g.screen} collapsable={false}>
       <FallbackTabHeader
         title={t('common.appName')}
-        left={[leaderboard.fallback]}
-        right={[{
-          icon: <MessagesSquare size={21} color={colors.blue} />,
-          accessibilityLabel: t('history.title'),
-          onPress: () => router.push('/history'),
-        }, {
-          icon: <CircleUserRound size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.profile'),
-          onPress: () => router.push('/settings'),
-        }]}
+        left={[streak.fallback]}
+        right={historyProfile.fallback}
       />
       <ScrollView
         style={{ flex: 1 }}
@@ -110,21 +127,31 @@ export default function HomeScreen() {
             />
           </View>
 
-          {handbook.data?.fields.length ? (
-            <SpecialtyCards fields={handbook.data.fields} gutter={g.scrollContent.paddingHorizontal} onSelect={field => router.push({ pathname: '/handbook', params: { field } })} />
-          ) : handbook.isPending ? <ActivityIndicator color={colors.blue} /> : handbook.isError ? (
+          {handbook.isPending || handbook.data?.fields.length ? (
+            <SpecialtyCards fields={handbook.data?.fields ?? []} loading={handbook.isPending} gutter={g.scrollContent.paddingHorizontal} onSelect={field => router.push({ pathname: '/handbook', params: { field } })} />
+          ) : handbook.isError ? (
             <AppButton label={t('common.retry')} tone="secondary" onPress={() => void handbook.refetch()} full />
           ) : null}
 
-          {resume ? (
+          {resumeCards.length ? (
             <>
               <SectionHeader title={t('home.continueStudying')} />
-              <AppCard onPress={() => router.push(`/topic/${resume.id}`)}>
-                <Badge label={resume.category} tone="indigo" />
-                <Text style={styles.resumeTitle}>{resume.title}</Text>
-                <Text style={styles.resumeSub}>{resume.subtitle}</Text>
-                <ProgressRing progress={(progress[resume.id] ?? 0) / 100} size={44} stroke={4} />
-              </AppCard>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.resumeScroll, resumeSnap.style]} contentContainerStyle={styles.resumeRow} {...resumeSnap.props}>
+                {resumeCards.map(card => (
+                  <AppCard
+                    key={card.conversationId}
+                    onPress={() => router.push({ pathname: '/mark', params: { conversationId: card.conversationId } })}
+                    style={styles.resumeCard}
+                  >
+                    <Badge label={card.label} tone="indigo" />
+                    <Text numberOfLines={2} style={styles.resumeTitle}>{card.title}</Text>
+                    <View style={styles.resumeFooter}>
+                      <Text numberOfLines={2} style={styles.resumeSub}>{card.detail}</Text>
+                      <ProgressRing progress={card.progress} size={44} stroke={4} />
+                    </View>
+                  </AppCard>
+                ))}
+              </ScrollView>
             </>
           ) : null}
 
@@ -144,21 +171,19 @@ export default function HomeScreen() {
             </AppCard>
           </View>
 
-          {highYield.length ? <SectionHeader title={t('home.highYield')} /> : null}
-          {highYield.map(topic => (
+          {latestTopics.length ? <SectionHeader title={t('home.newTopics')} /> : null}
+          {latestTopics.map(topic => (
             <AppCard key={topic.id} onPress={() => router.push(`/topic/${topic.id}`)}>
               <View style={styles.topicRow}>
                 <Brain size={20} color={colors.indigo} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.topicTitle}>{topic.title}</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} ellipsizeMode="tail" style={styles.topicTitle}>{topic.title}</Text>
                   <Text style={styles.topicSub}>{t('handbook.readTime', { minutes: topic.readTimeMinutes })}</Text>
                 </View>
                 <Badge label={'★'.repeat(topic.highYieldRating)} tone="orange" />
               </View>
             </AppCard>
           ))}
-
-          <AppButton label={t('home.reviewNow')} onPress={() => router.push('/flashcards')} full />
         </View>
       </ScrollView>
     </View>

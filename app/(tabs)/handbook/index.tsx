@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
-import { BookOpen, MessagesSquare, Search, CircleUserRound } from 'lucide-react-native';
+import { useStreakControl } from '@/hooks/useStreakControl';
+import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
+import { BookOpen, Search } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
@@ -16,7 +18,7 @@ import { Badge } from '@/components/common/Badge';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { AppButton } from '@/components/common/AppButton';
-import { HandbookFieldIcon } from '@/components/common/HandbookFieldIcon';
+import { HandbookFieldTabs } from '@/components/common/HandbookFieldTabs';
 import { useHandbook } from '@/hooks/useHandbook';
 
 export default function HandbookScreen() {
@@ -24,12 +26,17 @@ export default function HandbookScreen() {
   const { t } = useLanguage();
 
   const bottomPad = useTabScrollPadding();
-  const leaderboard = useLeaderboardControl();
+  const insets = useSafeAreaInsets();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const [accessoryHeight, setAccessoryHeight] = useState(0);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const resultsScroll = useRef<ScrollViewInstance>(null);
+  const streak = useStreakControl();
+  const historyProfile = useHistoryProfileControls();
   const usesNativeHeader = useScreenHeader({ title: t('tabs.handbook'),
-    left: [leaderboard.native],
-    right: [
-      { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
+    left: [streak.native],
+    right: historyProfile.native,
+    nativeOptions: { headerLargeTitleEnabled: false, headerTransparent: true, headerShadowVisible: false },
   });
   const g = createGlobalStyles(colors);
   // Seeded by Home's specialty row, so tapping a branch there lands here already filtered.
@@ -41,6 +48,7 @@ export default function HandbookScreen() {
   const topics = handbook.data?.topics;
 
   useEffect(() => { setQuery(q ?? ''); setFieldId(field); }, [q, field]);
+  useEffect(() => { resultsScroll.current?.scrollTo({ y: 0, animated: false }); }, [query, fieldId]);
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -57,73 +65,64 @@ export default function HandbookScreen() {
   }, [topics, query, fieldId]);
 
   const styles = StyleSheet.create({
-    searchRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, paddingVertical: 11 },
-    input: { flex: 1, color: colors.text, fontSize: 15, padding: 0 },
+    floatingAccessory: { position: 'absolute', left: 0, right: 0, zIndex: 10 },
+    search: { marginHorizontal: 16, marginBottom: 12 },
+    searchRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
+    input: { flex: 1, height: 23, color: colors.text, fontSize: 16, paddingTop: 0, paddingBottom: 2, paddingHorizontal: 0, includeFontPadding: false },
     count: { color: colors.muted, fontSize: 12.5 },
-    fields: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
-    field: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 18, paddingHorizontal: 14 },
-    fieldLabel: { fontSize: 13, fontWeight: '600' },
   });
 
   return (
     <View style={g.screen} collapsable={false}>
       <FallbackTabHeader
         title={t('tabs.handbook')}
-        left={[leaderboard.fallback]}
-        right={[{
-          icon: <MessagesSquare size={21} color={colors.blue} />,
-          accessibilityLabel: t('history.title'),
-          onPress: () => router.push('/history'),
-        }, {
-          icon: <CircleUserRound size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.profile'),
-          onPress: () => router.push('/settings'),
-        }]}
+        left={[streak.fallback]}
+        right={historyProfile.fallback}
       />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentInsetAdjustmentBehavior={usesNativeHeader ? 'automatic' : 'never'}
-        automaticallyAdjustsScrollIndicatorInsets={usesNativeHeader}
-        contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
-        <View style={{ paddingHorizontal: 16, paddingBottom: 4 }}>
-          <GlassPanel radius={14}>
-            <View style={styles.searchRow}>
-              <Search size={17} color={colors.muted} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('handbook.search')}
-                placeholderTextColor={colors.muted}
-                style={styles.input}
-                returnKeyType="search"
-                clearButtonMode="while-editing"
-              />
-            </View>
-          </GlassPanel>
-        </View>
-
+      <View
+        pointerEvents="box-none"
+        onLayout={event => setAccessoryHeight(event.nativeEvent.layout.height)}
+        style={usesNativeHeader ? [styles.floatingAccessory, { top: headerHeight }] : undefined}
+      >
+        <GlassPanel interactive radius={10} style={styles.search}>
+          <View style={[styles.searchRow, { borderColor: searchFocused ? colors.blue : 'transparent' }]}>
+            <Search size={18} color={colors.muted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              accessibilityLabel={t('handbook.search')}
+              placeholder={t('handbook.search')}
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              returnKeyType="search"
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+            />
+          </View>
+        </GlassPanel>
         {fields?.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.fields}>
-            {[{ id: undefined, name: t('handbook.allCategories'), icon: null }, ...fields].map(item => {
-              const selected = fieldId === item.id;
-              return (
-                <Pressable
-                  key={item.id ?? 'all-fields'}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setFieldId(item.id)}
-                  style={[styles.field, { backgroundColor: selected ? colors.blue : colors.card }]}
-                >
-                  {item.id ? <HandbookFieldIcon icon={item.icon} size={15} color={selected ? '#FFF' : colors.blue} /> : null}
-                  <Text style={[styles.fieldLabel, { color: selected ? '#FFF' : colors.text }]}>{item.name}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <HandbookFieldTabs fields={fields} value={fieldId} allLabel={t('handbook.allCategories')} onChange={setFieldId} />
         ) : null}
+      </View>
 
+      <ScrollView
+        ref={resultsScroll}
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          // The measured accessory already includes the gap after the last control.
+          paddingTop: usesNativeHeader ? headerHeight + accessoryHeight : 0,
+          paddingBottom: Math.max(bottomPad, insets.bottom + 16),
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={g.scrollContent}>
           {handbook.data ? <SectionHeader
+            compact
             title={fields?.find(item => item.id === fieldId)?.name ?? t('handbook.title')}
             action={<Text style={styles.count}>{results.length}</Text>}
           /> : null}

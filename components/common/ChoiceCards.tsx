@@ -1,7 +1,10 @@
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useRef } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
+import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
+import { useHorizontalSnap } from '@/hooks/useHorizontalSnap';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type Choice<T extends string> = {
@@ -13,6 +16,7 @@ export type Choice<T extends string> = {
 };
 
 const CARD_GAP = 10;
+const selectionTransition = LinearTransition.duration(240).reduceMotion(ReduceMotion.System);
 
 /**
  * A row of choice cards that scrolls sideways.
@@ -22,19 +26,21 @@ const CARD_GAP = 10;
  * režim" versus "Slabe tačke" was visible until you had read both. Each option gets an icon, a
  * colour and room for a line of explanation instead.
  */
-export function ChoiceCards<T extends string>({ options, value, getChecked, onChange, inBottomSheet = false, horizontalPadding, singleLineLabels = false }: {
+export function ChoiceCards<T extends string>({ options, value, getChecked, onChange, inBottomSheet = false, snap = inBottomSheet, horizontalPadding, singleLineLabels = false, selectedFirst = false }: {
   options: Choice<T>[];
   onChange: (value: T) => void;
   inBottomSheet?: boolean;
+  snap?: boolean;
   horizontalPadding?: number;
   singleLineLabels?: boolean;
+  selectedFirst?: boolean;
 } & ({ value: T; getChecked?: never } | { value?: never; getChecked: (value: T) => boolean })) {
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
   const HorizontalScrollView = inBottomSheet ? GestureScrollView : ScrollView;
   const cardWidth = singleLineLabels ? 160 : 132;
-  const webSnap = inBottomSheet && Platform.OS === 'web';
-  const nativeSnap = inBottomSheet && !webSnap;
-  const webSnapInset: ViewStyle & { scrollPaddingLeft: number } = { scrollPaddingLeft: horizontalPadding ?? 0 };
+  const snapping = useHorizontalSnap(cardWidth + CARD_GAP, horizontalPadding, snap);
+  const scroller = useRef<Pick<ScrollViewInstance, 'scrollTo'> | null>(null);
 
   const styles = StyleSheet.create({
     scroller: { flexGrow: 0 },
@@ -54,16 +60,22 @@ export function ChoiceCards<T extends string>({ options, value, getChecked, onCh
     tick: { position: 'absolute', top: 10, right: 10 },
   });
 
-  const cards = options.map(option => {
+  const activeOption = selectedFirst ? options.find(option => option.value === value) : undefined;
+  const orderedOptions = activeOption ? [activeOption, ...options.filter(option => option !== activeOption)] : options;
+  const cards = orderedOptions.map(option => {
     const tint = colors[option.tone ?? 'blue'];
     const selected = getChecked ? getChecked(option.value) : option.value === value;
 
-    return (
+    const card = (
       <Pressable
         key={option.value}
         onPress={() => {
           void Haptics.selectionAsync();
           onChange(option.value);
+          if (selectedFirst) {
+            snapping.resetOffset();
+            scroller.current?.scrollTo({ x: 0, animated: !reduceMotion });
+          }
         }}
         accessibilityRole={getChecked ? 'checkbox' : 'radio'}
         accessibilityState={{ checked: selected }}
@@ -83,17 +95,19 @@ export function ChoiceCards<T extends string>({ options, value, getChecked, onCh
         {selected ? <Check size={15} color={tint} style={styles.tick} /> : null}
       </Pressable>
     );
+    return selectedFirst ? (
+      <Animated.View key={option.value} layout={selectionTransition}>{card}</Animated.View>
+    ) : card;
   });
 
   return (
     <HorizontalScrollView
+      ref={node => { scroller.current = node; }}
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={[styles.scroller, webSnap && webSnapInset]}
+      style={[styles.scroller, snapping.style]}
       contentContainerStyle={styles.row}
-      decelerationRate={nativeSnap ? 'fast' : undefined}
-      snapToInterval={nativeSnap ? cardWidth + CARD_GAP : undefined}
-      pagingEnabled={webSnap || undefined}
+      {...snapping.props}
     >
       {cards}
     </HorizontalScrollView>

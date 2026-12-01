@@ -1,22 +1,48 @@
-import { Stack } from 'expo-router';
+import { Pressable } from 'react-native';
+import { Stack, router } from 'expo-router';
+import { X } from 'lucide-react-native';
+import { useLanguage } from '@/context/LanguageContext';
+import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
+import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 import { useTheme } from '@/theme/ThemeProvider';
+
+function closeStoreScreen() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
 
 export default function StoreLayout() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
+  const glass = useLiquidGlassActive();
+  const closeLabel = t('common.close');
+
   return (
     <Stack
       screenOptions={{
+        title: 'MarkAI kredit',
         headerShadowVisible: false,
+        headerBackVisible: false,
         headerTintColor: colors.blue,
+        headerTitleAlign: 'center',
         headerTitleStyle: { color: colors.text },
-        headerStyle: { backgroundColor: colors.card },
+        headerTransparent: glass,
+        headerStyle: { backgroundColor: glass ? 'transparent' : colors.card },
+        scrollEdgeEffects: glass ? { top: 'hidden' } : undefined,
+        unstable_headerLeftItems: glass ? () => [createNativeHeaderIconButtonItem({
+          sfSymbol: 'xmark',
+          identifier: 'store-close',
+          tintColor: colors.text,
+          accessibilityLabel: closeLabel,
+          onPress: closeStoreScreen,
+        })] : undefined,
+        headerLeft: glass ? undefined : () => (
+          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={10} onPress={closeStoreScreen}>
+            <X size={23} color={colors.text} />
+          </Pressable>
+        ),
         contentStyle: { backgroundColor: colors.background },
       }}
-    >
-      <Stack.Screen name="index" options={{ title: 'Trgovina' }} />
-      <Stack.Screen name="messages" options={{ title: 'Dopuna poruka' }} />
-      <Stack.Screen name="voice" options={{ title: 'Dopuna minuta' }} />
-      <Stack.Screen name="subscription" options={{ title: 'Pretplata' }} />
-    </Stack>
+    />
   );
 }

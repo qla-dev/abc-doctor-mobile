@@ -1,4 +1,4 @@
-import { emptyLearningLedger, learningDay, recordActivity, summarizeLearning, type LearningActivity, type LearningLedger } from '@/lib/learningProgress';
+import { emptyLearningLedger, learningDay, recordActivity, recordFlashcardReview, recordQuizGrade, summarizeLearning, type LearningActivity, type LearningLedger } from '@/lib/learningProgress';
 import { conversationKey, conversationStorage } from './conversationStorage';
 
 export const learningActivityKey = () => conversationKey('learning-activity');
@@ -19,6 +19,26 @@ export function trackLearning(kind: LearningActivity, id: string | number, date 
     if (recordActivity(ledger, kind, id, day)) conversationStorage.set(key, JSON.stringify(ledger));
   } catch {
     // Counting activity must not interrupt a completed answer or a delivered message.
+  }
+}
+
+export function trackQuizGrade(messageId: number, correct: boolean) {
+  try {
+    const key = learningActivityKey();
+    const ledger = read(key);
+    if (recordQuizGrade(ledger, messageId, correct)) conversationStorage.set(key, JSON.stringify(ledger));
+  } catch {
+    // The grade can be recovered from the saved answer when the conversation is reopened.
+  }
+}
+
+export function trackFlashcardReview(messageId: number, replayId?: string) {
+  try {
+    const key = learningActivityKey();
+    const ledger = read(key);
+    if (recordFlashcardReview(ledger, messageId, replayId)) conversationStorage.set(key, JSON.stringify(ledger));
+  } catch {
+    // Tracking must not interrupt the review.
   }
 }
 

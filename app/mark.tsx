@@ -12,6 +12,7 @@ export default function MarkScreen() {
     autoVoice?: string;
     seed?: string;
     quiz?: string;
+    generateNext?: string;
   }>();
 
   return <MarkChat {...params} />;

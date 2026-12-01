@@ -42,7 +42,7 @@ struct ABCDoctorWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("ABC Doctor")
+            Text("ABC Doctors")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             Text("\(entry.due)")

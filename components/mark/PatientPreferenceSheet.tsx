@@ -5,12 +5,12 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Armchair, Briefcase, Calendar, Clock, Flame, PersonStanding, Shield, User, Users, X, Zap } from 'lucide-react-native';
 import { ChoiceCards, type Choice } from '@/components/common/ChoiceCards';
-import { GlassPanel } from '@/components/common/GlassPanel';
 import { CONTENT_SNAP_POINTS, CustomBottomSheet } from '@/components/common/Sheets';
 import { useLanguage } from '@/context/LanguageContext';
 import { AGE_BANDS, type CaseSetup, type Difficulty, type GenderChoice } from '@/lib/caseGenerator';
 import type { PatientPreferences } from './PatientPreferenceCards';
 import { useTheme } from '@/theme/ThemeProvider';
+import { SetupSheetButton } from './SetupSheetButton';
 
 const AGE_ICONS = { '18-34': PersonStanding, '35-54': Briefcase, '55-74': Clock, '75+': Armchair };
 const AGE_TONES = { '18-34': 'green', '35-54': 'blue', '55-74': 'indigo', '75+': 'orange' } as const;
@@ -93,19 +93,15 @@ export function PatientPreferenceSheet({ field, setup, onSave, onClose }: {
           ? <ChoiceCards inBottomSheet horizontalPadding={16} options={genders} value={gender} onChange={setGender} />
           : <ChoiceCards inBottomSheet horizontalPadding={16} options={difficulties} value={difficulty} onChange={setDifficulty} />}
       <View style={[styles.footer, { paddingBottom: Math.max(0, bottom - 12) }]}>
-        <GlassPanel interactive radius={999} tintColor={tint} fallbackColor={tint}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              if (confirmed.current) return;
-              confirmed.current = patch;
-              sheet.current?.forceClose();
-            }}
-            style={({ pressed }) => [styles.done, { opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Text style={styles.doneLabel}>{t(quickStart || field === 'difficulty' ? 'setup.start' : 'common.done')}</Text>
-          </Pressable>
-        </GlassPanel>
+        <SetupSheetButton
+          label={t(quickStart || field === 'difficulty' ? 'setup.start' : 'common.done')}
+          tint={tint}
+          onPress={() => {
+            if (confirmed.current) return;
+            confirmed.current = patch;
+            sheet.current?.forceClose();
+          }}
+        />
       </View>
     </CustomBottomSheet>
   );
@@ -117,6 +113,4 @@ const styles = StyleSheet.create({
   quickTitle: { flex: 1, fontSize: 19, fontWeight: '800' },
   description: { fontSize: 15, lineHeight: 22 },
   footer: { paddingHorizontal: 16 },
-  done: { minHeight: 50, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  doneLabel: { color: '#FFF', fontSize: 16, fontWeight: '700' },
 });

@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Crown, Check, MessageCircle, Mic, Shield } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
-import { AppButton } from '@/components/common/AppButton';
+import { PurchaseScreen } from '@/components/common/PurchaseScreen';
 import { AppCard } from '@/components/common/AppCard';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
-import { buySubscription, SUBSCRIPTION_PRODUCTS, PurchaseCancelledError, purchasesAvailable } from '@/lib/purchases';
-import { createGlobalStyles } from '@/theme/styles';
+import { buySubscription, SUBSCRIPTION_PRODUCTS, PurchaseCancelledError } from '@/lib/purchases';
 
 type Tier = 'basic' | 'pro';
 type Period = 'monthly' | 'annual';
@@ -38,7 +37,6 @@ export default function SubscriptionScreen() {
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
   const invalidate = useInvalidatePurchaseState();
-  const g = createGlobalStyles(colors);
 
   const [tier, setTier] = useState<Tier>('pro');
   const [period, setPeriod] = useState<Period>('monthly');
@@ -69,17 +67,18 @@ export default function SubscriptionScreen() {
   };
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={g.screen}
-      contentContainerStyle={[g.scrollContent, { paddingTop: 8 }]}
-      showsVerticalScrollIndicator={false}
+    <PurchaseScreen
+      buyLabel={isCurrentPlan ? 'Već ste pretplaćeni' : `Pretplati se · ${priceLabel(prices.data, selectedProduct.productId, selectedProduct.listPrice)}/${period === 'monthly' ? 'mj' : 'god'}`}
+      buying={buying}
+      error={error}
+      onBuy={() => void handleBuy()}
+      disabled={isCurrentPlan}
     >
       <View style={s.hero}>
         <View style={[s.heroIcon, { backgroundColor: colors.orange + '18' }]}>
           <Crown size={28} color={colors.orange} />
         </View>
-        <Text style={[s.heroTitle, { color: colors.text }]}>ABC Doctor Pro</Text>
+        <Text style={[s.heroTitle, { color: colors.text }]}>ABC Doctors Pro</Text>
         <Text style={[s.heroDesc, { color: colors.muted }]}>
           Pretplati se i dobij mjesečne poruke, glasovne minute i prioritetnu podršku.
         </Text>
@@ -156,23 +155,7 @@ export default function SubscriptionScreen() {
           );
         })}
       </AppCard>
-
-      <View style={s.footer}>
-        {error ? <Text style={{ color: colors.red, fontSize: 13, fontWeight: '600', textAlign: 'center', marginBottom: 8 }}>{error}</Text> : null}
-        {!purchasesAvailable() ? <Text style={{ color: colors.orange, fontSize: 13, fontWeight: '600', textAlign: 'center', marginBottom: 8 }}>Kupovina nije dostupna u ovom okruženju.</Text> : null}
-        <AppButton
-          label={
-            buying ? 'Kupovina…'
-              : isCurrentPlan ? 'Već ste pretplaćeni'
-                : `Pretplati se · ${priceLabel(prices.data, selectedProduct.productId, selectedProduct.listPrice)}/${period === 'monthly' ? 'mj' : 'god'}`
-          }
-          onPress={() => void handleBuy()}
-          disabled={buying || isCurrentPlan || !purchasesAvailable()}
-          icon={buying ? <ActivityIndicator color="#FFF" size="small" /> : undefined}
-          full
-        />
-      </View>
-    </ScrollView>
+    </PurchaseScreen>
   );
 }
 
@@ -198,5 +181,4 @@ const s = StyleSheet.create({
   featuresTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   featureText: { fontSize: 14, fontWeight: '500' },
-  footer: { paddingTop: 8 },
 });

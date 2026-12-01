@@ -8,7 +8,7 @@ export type HandbookField = { id: string; name: string; icon?: string | null };
 
 const handbookQuery = queryOptions({
   queryKey: ['handbook'],
-  queryFn: ({ signal }) => apiRequest<{ fields: HandbookField[]; topics: Topic[] }>('/handbook', { signal }),
+  queryFn: ({ signal }) => apiRequest<{ fields: HandbookField[]; topics: Topic[]; latestTopicIds?: string[] }>('/handbook', { signal }),
   staleTime: 30_000,
 });
 

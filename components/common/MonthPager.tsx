@@ -58,11 +58,13 @@ export function WeekdayHeader({ names, firstDayOfWeek, cellWidth }: WeekdayHeade
 
 export interface CalendarMonthGridProps extends MonthKey {
   today: string;
-  selectedDate: string;
+  selectedDate?: string;
   firstDayOfWeek: number;
   cellWidth: number;
   pageWidth: number;
   onSelect: (date: string) => void;
+  markedDates?: ReadonlySet<string>;
+  dayLabel?: (date: string) => string;
   dimFuture?: boolean;
   disableFuture?: boolean;
 }
@@ -79,6 +81,8 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
   cellWidth,
   pageWidth,
   onSelect,
+  markedDates,
+  dayLabel,
   dimFuture = false,
   disableFuture = false,
 }: CalendarMonthGridProps) {
@@ -98,11 +102,14 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
           const isSelected = day === selectedDate;
           const isFuture = day > today;
           const disabled = disableFuture && isFuture;
+          const marked = markedDates?.has(day);
+          const showStreak = markedDates !== undefined;
           return (
             <Pressable
               key={day}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected, disabled }}
+              accessibilityLabel={dayLabel?.(day)}
               disabled={disabled}
               onPress={() => onSelect(day)}
               style={{
@@ -120,17 +127,17 @@ export const CalendarMonthGrid = memo(function CalendarMonthGrid({
                   borderRadius: LABEL_SIZE / 2,
                   alignItems: 'center',
                   justifyContent: 'center',
+                  borderWidth: showStreak && isToday ? 1 : 0,
+                  borderColor: colors.orange,
                   backgroundColor: isSelected
                     ? colors.blue
-                    : isToday
-                      ? colors.blue + '18'
-                      : 'transparent',
+                    : marked ? colors.orange + '26' : isToday && !showStreak ? colors.blue + '18' : 'transparent',
                 }}
               >
                 <Text
                   style={{
                     color: isSelected ? '#FFFFFF' : isToday ? colors.blue : colors.text,
-                    fontWeight: isToday || isSelected ? '700' : '500',
+                    fontWeight: isToday || isSelected || marked ? '700' : '500',
                     fontSize: 15,
                   }}
                 >
@@ -161,6 +168,7 @@ export const MonthPager = forwardRef<MonthPagerRef, MonthPagerProps>(
   function MonthPager({ months, initialIndex = 0, width, renderMonth, onIndexChange }, ref) {
     const listRef = useRef<FlatList<MonthKey>>(null);
     const [currentIndex, setCurrentIndex] = useState(initialIndex);
+    const settledIndex = useRef(initialIndex);
     const [activeMonths, setActiveMonths] = useState<Set<string>>(
       () => new Set(months[initialIndex] ? [monthKey(months[initialIndex])] : [])
     );
@@ -168,11 +176,10 @@ export const MonthPager = forwardRef<MonthPagerRef, MonthPagerProps>(
     const settle = useCallback(
       (index: number) => {
         const entry = months[index];
-        if (!entry) return;
-        setCurrentIndex(previous => {
-          if (previous !== index) void Haptics.selectionAsync();
-          return index;
-        });
+        if (!entry || index === settledIndex.current) return;
+        settledIndex.current = index;
+        void Haptics.selectionAsync();
+        setCurrentIndex(index);
         setActiveMonths(previous =>
           previous.has(monthKey(entry)) ? previous : new Set(previous).add(monthKey(entry))
         );

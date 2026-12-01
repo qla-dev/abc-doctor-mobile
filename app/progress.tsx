@@ -1,95 +1,177 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { useTheme } from '@/theme/ThemeProvider';
-import { useLanguage } from '@/context/LanguageContext';
-import { createGlobalStyles } from '@/theme/styles';
+import { LinearGradient } from 'expo-linear-gradient';
+import { CalendarCheck, ChartNoAxesCombined, ChevronRight, Flame, Layers, ListChecks, MessageCircle, Target } from 'lucide-react-native';
+import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
-import { ProgressRing } from '@/components/common/ProgressRing';
+import { HandbookFieldIcon } from '@/components/common/HandbookFieldIcon';
 import { SectionHeader } from '@/components/common/SectionHeader';
-import { Badge } from '@/components/common/Badge';
-import { useHandbook } from '@/hooks/useHandbook';
-import { QUIZ_QUESTIONS_DATA } from '@/data/quizzesData';
-import { FLASHCARDS_DATA } from '@/data/flashcardsData';
+import { useStreakSheet } from '@/components/common/StreakSheet';
+import { useLanguage } from '@/context/LanguageContext';
+import { useDailyChallenge } from '@/hooks/useDailyChallenge';
+import { useHandbook, type HandbookField } from '@/hooks/useHandbook';
+import { useLearningProgressSnapshot } from '@/hooks/useLearningProgressSnapshot';
+import { levelForXp } from '@/lib/learningProgress';
 import { Progress, QuizHistory, Reviews } from '@/services/storage';
+import { useTheme } from '@/theme/ThemeProvider';
+import { createGlobalStyles } from '@/theme/styles';
 
 export default function ProgressScreen() {
+  const { t, language } = useLanguage();
   const { colors } = useTheme();
-  const { t } = useLanguage();
   const g = createGlobalStyles(colors);
-
+  const handbook = useHandbook();
+  const daily = useDailyChallenge();
+  const openStreak = useStreakSheet();
+  const local = useLearningProgressSnapshot();
+  const xp = Math.max(daily.data?.progress.xp ?? 0, local.xp);
+  const { level, xpInLevel, levelGoal } = levelForXp(xp);
+  const numberFormat = new Intl.NumberFormat(language);
+  const format = (value: number) => numberFormat.format(value);
+  const accuracy = QuizHistory.accuracy(local.quizScore, daily.data?.quiz_score);
   const stored = Progress.all();
-  const accuracy = QuizHistory.accuracy();
-  const reviewed = Object.keys(Reviews.all()).length;
-  const due = Reviews.dueCount(FLASHCARDS_DATA.map(card => card.id));
-  const { data } = useHandbook();
-  const topics = data?.topics ?? [];
-
-  const byCategory = topics.reduce<Record<string, { total: number; done: number }>>((acc, topic) => {
-    const entry = acc[topic.category] ?? { total: 0, done: 0 };
+  const fieldLookup = new Map((handbook.data?.fields ?? []).map(field => [field.id, field]));
+  const fields = new Map<string, { field: HandbookField; total: number; opened: number }>();
+  for (const topic of handbook.data?.topics ?? []) {
+    const field = fieldLookup.get(topic.fieldId) ?? { id: topic.fieldId, name: topic.category };
+    const entry = fields.get(field.id) ?? { field, total: 0, opened: 0 };
     entry.total += 1;
-    entry.done += (stored[topic.id] ?? 0) / 100;
-    acc[topic.category] = entry;
-    return acc;
-  }, {});
+    if ((stored[topic.id] ?? 0) > 0) entry.opened += 1;
+    fields.set(field.id, entry);
+  }
 
-  const overall = topics.length
-    ? topics.reduce((sum, topic) => sum + (stored[topic.id] ?? 0), 0) / (topics.length * 100)
-    : 0;
-
-  const styles = StyleSheet.create({
-    statRow: { flexDirection: 'row', gap: 12 },
-    stat: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14 },
-    statValue: { color: colors.text, fontSize: 21, fontWeight: '800' },
-    statLabel: { color: colors.muted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-    catRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-    catName: { color: colors.text, fontSize: 14.5, fontWeight: '600', flex: 1 },
-    bar: { height: 7, borderRadius: 4, backgroundColor: colors.input, overflow: 'hidden', flex: 1 },
-    fill: { height: 7, borderRadius: 4, backgroundColor: colors.blue },
-  });
+  const streak = daily.data?.progress.streak;
+  const metrics = [
+    { icon: Target, label: t('progress.accuracy'), value: accuracy === null ? '—' : `${format(accuracy)}%`, color: colors.blue },
+    { icon: Layers, label: t('progress.reviews'), value: format(Reviews.count() + local.flashcardReviews), color: colors.indigo },
+  ];
+  const activities = [
+    { icon: CalendarCheck, label: t('challenge.title'), value: daily.data ? `${Number(daily.data.completed_today)}/1` : '—', color: colors.orange },
+    { icon: MessageCircle, label: t('learning.questions'), value: format(local.counts.questions), color: colors.blue },
+    { icon: ListChecks, label: t('learning.answers'), value: format(local.counts.answers), color: colors.green },
+    { icon: Layers, label: t('learning.flashcards'), value: format(local.counts.flashcards), color: colors.indigo },
+  ];
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={g.screen} contentContainerStyle={g.scrollContent} showsVerticalScrollIndicator={false}>
+    <ScrollView style={g.screen} contentContainerStyle={g.headerScrollContent} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
       <Stack.Screen options={{ title: t('progress.title') }} />
+      <LinearGradient colors={['#172955', '#111A33']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <View style={styles.row}>
+          <View style={styles.grow}>
+            <Text accessibilityRole="header" style={styles.level}>{t('learning.level', { level })}</Text>
+            <Text style={styles.totalXp}>{format(xp)} XP</Text>
+          </View>
+          <View style={styles.heroIcon}><ChartNoAxesCombined size={26} color="#B9CEFF" /></View>
+        </View>
+        <View accessibilityRole="progressbar" accessibilityLabel={t('learning.nextLevel')} accessibilityValue={{ min: 0, max: levelGoal, now: xpInLevel }} style={styles.meter}>
+          <View style={styles.heroTrack}>
+            <View style={[styles.fill, { width: `${(xpInLevel / levelGoal) * 100}%`, backgroundColor: '#9EBBFF' }]} />
+          </View>
+          <View style={styles.row}>
+            <Text style={[styles.heroLabel, styles.grow]}>{t('learning.nextLevel')}</Text>
+            <Text style={styles.heroLabel}>{format(xpInLevel)} / {format(levelGoal)} XP</Text>
+          </View>
+        </View>
+      </LinearGradient>
 
-      <SectionHeader title={t('progress.thisWeek')} />
-      <View style={styles.statRow}>
-        <AppCard padded={false}>
-          <View style={styles.stat}>
-            <ProgressRing progress={overall} size={58} stroke={5} />
-            <Text style={styles.statLabel}>{t('progress.studied')}</Text>
+      <AppCard onPress={openStreak}>
+        <View style={styles.row}>
+          <View style={[styles.icon, { backgroundColor: colors.orange + '22' }]}><Flame size={21} color={colors.orange} /></View>
+          <View style={styles.grow}>
+            <Text style={[styles.label, { color: colors.text }]}>{t('learning.streakTracker')}</Text>
+            <Text style={[styles.note, { color: colors.secondaryText }]}>{streak === undefined ? '—' : t('home.streak', { count: streak })}</Text>
           </View>
-        </AppCard>
-        <AppCard padded={false}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{accuracy === null ? '—' : accuracy + '%'}</Text>
-            <Text style={styles.statLabel}>{t('progress.accuracy')}</Text>
-          </View>
-        </AppCard>
-        <AppCard padded={false}>
-          <View style={styles.stat}>
-            <Text style={styles.statValue}>{reviewed}</Text>
-            <Text style={styles.statLabel}>{t('progress.reviews')}</Text>
-          </View>
-        </AppCard>
+          <ChevronRight size={17} color={colors.muted} />
+        </View>
+      </AppCard>
+
+      <View style={styles.metrics}>
+        {metrics.map(({ icon: Icon, label, value, color }) => (
+          <AppCard key={label} style={styles.metric}>
+            <View style={styles.row}>
+              <View style={[styles.icon, { backgroundColor: color + '22' }]}><Icon size={21} color={color} /></View>
+              <View style={styles.grow}>
+                <Text style={[styles.label, { color: colors.text }]}>{value}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.note, { color: colors.secondaryText }]}>{label}</Text>
+              </View>
+            </View>
+          </AppCard>
+        ))}
       </View>
 
-      {topics.length ? <SectionHeader title={t('progress.byCategory')} /> : null}
-      {topics.length ? <AppCard>
-        {Object.entries(byCategory).map(([category, entry]) => {
-          const ratio = entry.done / entry.total;
-          return (
-            <View key={category} style={styles.catRow}>
-              <Text style={styles.catName} numberOfLines={1}>{category}</Text>
-              <View style={styles.bar}>
-                <View style={[styles.fill, { width: `${Math.round(ratio * 100)}%` }]} />
+      <SectionHeader title={t('progress.activity')} />
+      <AppCard>
+        {activities.map(({ icon: Icon, label, value, color }, index) => (
+          <View
+            key={label}
+            style={[
+              styles.activity,
+              index === 0 ? styles.firstActivity : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.separator },
+              index === activities.length - 1 && styles.lastActivity,
+            ]}
+          >
+            <View style={[styles.smallIcon, { backgroundColor: color + '22' }]}><Icon size={16} color={color} /></View>
+            <Text style={[styles.label, styles.grow, { color: colors.text }]}>{label}</Text>
+            <Text style={[styles.count, { color: colors.text }]}>{value}</Text>
+          </View>
+        ))}
+      </AppCard>
+
+      <SectionHeader title={t('progress.byCategory')} />
+      {handbook.isPending ? <ActivityIndicator color={colors.blue} /> : handbook.isError && !handbook.data ? (
+        <AppButton label={t('common.retry')} onPress={() => void handbook.refetch()} full />
+      ) : (
+        <AppCard style={styles.fields}>
+          {fields.size === 0 ? <Text style={{ color: colors.secondaryText }}>{t('progress.noTopics')}</Text> : Array.from(fields.values(), entry => {
+            const percent = Math.round(entry.opened / entry.total * 100);
+            return (
+              <View key={entry.field.id} style={styles.field}>
+                <View style={styles.row}>
+                  <View style={[styles.smallIcon, { backgroundColor: colors.blue + '22' }]}>
+                    <HandbookFieldIcon icon={entry.field.icon} size={16} color={colors.blue} />
+                  </View>
+                  <View style={styles.grow}>
+                    <Text style={[styles.label, { color: colors.text }]}>{entry.field.name}</Text>
+                    <Text style={[styles.note, { color: colors.secondaryText }]}>
+                      {t('progress.topicsOpened', { opened: format(entry.opened), total: format(entry.total) })}
+                    </Text>
+                  </View>
+                  <Text style={[styles.count, { color: colors.blue }]}>{format(percent)}%</Text>
+                </View>
+                <View accessibilityRole="progressbar" accessibilityLabel={entry.field.name} accessibilityValue={{ min: 0, max: 100, now: percent }} style={[styles.fieldTrack, { backgroundColor: colors.input }]}>
+                  <View style={[styles.fill, { width: `${percent}%`, backgroundColor: colors.blue }]} />
+                </View>
               </View>
-              <Badge label={`${Math.round(ratio * 100)}%`} tone="blue" />
-            </View>
-          );
-        })}
-      </AppCard> : null}
+            );
+          })}
+        </AppCard>
+      )}
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grow: { flex: 1 },
+  hero: { padding: 20, borderRadius: 22, gap: 18 },
+  heroIcon: { width: 53, height: 53, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF1F' },
+  level: { color: '#FFFFFF', fontSize: 28, fontWeight: '800' },
+  totalXp: { color: '#C4D5FF', fontSize: 15, fontWeight: '700', marginTop: 3 },
+  heroLabel: { color: '#DCE6FF', fontSize: 13, fontWeight: '600' },
+  heroTrack: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF26' },
+  meter: { gap: 7 },
+  fill: { height: '100%', borderRadius: 4 },
+  icon: { width: 39, height: 39, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  smallIcon: { width: 31, height: 31, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 14, fontWeight: '600' },
+  note: { fontSize: 12, marginTop: 2 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  metric: { flexGrow: 1, flexBasis: '46%', minWidth: 156 },
+  count: { fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  activity: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
+  firstActivity: { paddingTop: 0 },
+  lastActivity: { paddingBottom: 0 },
+  fields: { gap: 18 },
+  field: { gap: 8 },
+  fieldTrack: { height: 6, borderRadius: 3 },
+});

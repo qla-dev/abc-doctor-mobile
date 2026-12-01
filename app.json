@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ABC Doctor",
+    "name": "ABC Doctors",
     "slug": "abc-doctor-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,7 +14,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "The camera is used to capture lecture slides and textbook pages to turn into flashcards.",
-        "NSMicrophoneUsageDescription": "Allow ABC Doctor to hear spoken conversation turns.",
+        "NSMicrophoneUsageDescription": "Allow ABC Doctors to hear spoken conversation turns.",
         "NSPhotoLibraryUsageDescription": "Choose an image of study material to turn into flashcards."
       },
       "entitlements": {
@@ -25,15 +25,13 @@
           "group.abc.qla.dev"
         ]
       },
-      "buildNumber": "7",
+      "buildNumber": "11",
       "bitcode": false
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0A84FF",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#161D9C",
+        "foregroundImage": "./assets/android-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "abc.qla.dev",
@@ -109,14 +107,14 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "ABC Doctor uses the microphone for spoken consultations with the AI tutor and simulated patients."
+          "microphonePermission": "ABC Doctors uses the microphone for spoken consultations with the AI tutor and simulated patients."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "ABC Doctor uses the camera to capture lecture slides and textbook pages and turn them into flashcards.",
-          "microphonePermission": "ABC Doctor uses the microphone for spoken consultations.",
+          "cameraPermission": "ABC Doctors uses the camera to capture lecture slides and textbook pages and turn them into flashcards.",
+          "microphonePermission": "ABC Doctors uses the microphone for spoken consultations.",
           "recordAudioAndroid": true
         }
       ],

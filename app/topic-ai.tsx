@@ -10,6 +10,7 @@ import { HandbookTopicHeading } from '@/components/common/HandbookTopicHeading';
 import { PatientStartCard } from '@/components/mark/PatientStartOptions';
 import { useLanguage } from '@/context/LanguageContext';
 import { useHandbook } from '@/hooks/useHandbook';
+import { studySetSize } from '@/lib/handbookStudy';
 import { Mark } from '@/services/mark';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -18,7 +19,7 @@ const actions = [
   { key: 'multiple', label: 'quiz.multipleChoice', detail: 'quiz.multipleChoiceHint', prompt: 'topic.seedQuiz', skill: 'study_buddy', icon: ClipboardList, tone: 'indigo' },
   { key: 'truefalse', label: 'quiz.trueFalse', detail: 'quiz.trueFalseHint', prompt: 'topic.seedQuiz', skill: 'study_buddy', icon: CheckCheck, tone: 'green' },
   { key: 'open', label: 'quiz.openQuestion', detail: 'quiz.openQuestionHint', prompt: 'topic.seedQuiz', skill: 'study_buddy', icon: MessageSquareText, tone: 'orange' },
-  { key: 'flashcards', label: 'topic.makeCards', detail: 'topic.cardsHint', prompt: 'topic.seedCards', skill: 'study_buddy', icon: Layers, tone: 'cyan' },
+  { key: 'flashcards', label: 'topic.makeCards', detail: 'topic.cardsHint', prompt: 'quiz.testSetup.seedCardsTopic', skill: 'study_buddy', icon: Layers, tone: 'cyan' },
 ] as const;
 
 type Action = typeof actions[number];
@@ -43,7 +44,9 @@ export default function TopicAISetupScreen() {
     try {
       const quiz = action.key !== 'explain';
       const thread = await Mark.startConversation(action.skill, 'text', quiz ? topic.title.slice(0, 120) : undefined, quiz ? `handbook-study:${action.key}:${topic.id}` : undefined);
-      const seed = `${t(action.prompt)} "${topic.title}" (${topic.category})`;
+      const seed = action.key === 'flashcards'
+        ? t(action.prompt, { count: studySetSize, topic: topic.title })
+        : `${t(action.prompt)} "${topic.title}" (${topic.category})`;
       router.push({ pathname: '/mark', params: { conversationId: String(thread.id), seed, quiz: quiz ? '1' : undefined } });
     } catch (failure) {
       setError((failure as Error).message);

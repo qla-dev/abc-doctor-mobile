@@ -1,7 +1,7 @@
 import { enqueue, deliverEntry, flushOutbox, readOutbox } from '@/lib/conversationOutbox';
 import { randomUUID } from 'expo-crypto';
 import { apiRequest } from '@/lib/api';
-import type { StudyKind } from '@/lib/handbookStudy';
+import { studyKindFromContext, studySetTarget, testPlanFromContext, type StudyKind } from '@/lib/handbookStudy';
 import { randomAgeBand, type CaseSetup } from '@/lib/caseGenerator';
 import type { PatientCase } from '@/types';
 import type { RealtimeHistory } from '@/lib/realtimeConversation';
@@ -53,6 +53,7 @@ export type MarkConversation = {
   last_message_at: string | null;
   skill?: MarkSkill;
   messages?: MarkMessage[];
+  study_item_count?: number;
 };
 
 export type PatientPresentation = {
@@ -99,7 +100,30 @@ export const Mark = {
   },
 
   /** Newest first, with the skill loaded — what the history screen lists. */
-  conversations: (kind?: StudyKind) => apiRequest<MarkConversation[]>(kind ? `/conversations?study_kind=${kind}` : '/conversations'),
+  conversations: (kind?: StudyKind, signal?: AbortSignal) => apiRequest<MarkConversation[]>(
+    kind ? `/conversations?study_kind=${kind}` : '/conversations', { signal },
+  ),
+  missedQuestions: (messageIds: number[], signal?: AbortSignal) => apiRequest<{ question: string; explanation: string | null }[]>(
+    '/learning/missed-questions', { method: 'POST', body: JSON.stringify({ message_ids: messageIds }), signal },
+  ),
+  unfinishedStudySets: async (signal?: AbortSignal) => {
+    const list = await apiRequest<MarkConversation[]>('/conversations?study_in_progress=1&skill=study_buddy', { signal });
+    const study = list.filter(thread => testPlanFromContext(thread.context) || studyKindFromContext(thread.context));
+    if (study.every(thread => typeof thread.study_item_count === 'number')) return study;
+
+    // Older servers return recent conversations without counts. Resolve progress from their saved messages.
+    const resolved: MarkConversation[] = [];
+    for (let offset = 0; offset < study.length; offset += 6) {
+      const batch = await Promise.all(study.slice(offset, offset + 6).map(async thread => {
+        if (typeof thread.study_item_count === 'number') return { ...thread, study_item_count: thread.study_item_count };
+        const { messages = [] } = await apiRequest<MarkConversation>(`/conversations/${thread.id}`, { signal });
+        const count = messages.filter(message => message.role === 'assistant' && message.meta?.quiz).length;
+        return { ...thread, study_item_count: count };
+      }));
+      resolved.push(...batch.filter(thread => thread.study_item_count > 0 && thread.study_item_count < studySetTarget(thread.context)));
+    }
+    return resolved;
+  },
 
   conversation: (id: number) => apiRequest<MarkConversation>(`/conversations/${id}`),
 

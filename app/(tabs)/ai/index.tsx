@@ -3,10 +3,11 @@ import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, T
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { FallbackTabHeader, useTabBarClearance } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
-import { useLeaderboardControl } from '@/hooks/useLeaderboardControl';
+import { useStreakControl } from '@/hooks/useStreakControl';
+import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
 import {
-  Brain, ChevronRight, ClipboardList, Ear, MessageSquareText, MessagesSquare, Mic,
-  Search, CircleUserRound, Stethoscope, X,
+  Brain, ChevronRight, ClipboardList, Ear, MessageSquareText, Mic,
+  Search, Stethoscope, X,
 } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -107,12 +108,11 @@ export default function AiScreen() {
     void begin(skill.key, skill.supports_text ? 'text' : 'voice');
   };
 
-  const leaderboard = useLeaderboardControl();
+  const streak = useStreakControl();
+  const historyProfile = useHistoryProfileControls();
   const usesNativeHeader = useScreenHeader({ title: t('tabs.ai'),
-    left: [leaderboard.native],
-    right: [
-      { sfSymbol: 'bubble.left.and.bubble.right', accessibilityLabel: t('history.title'), identifier: 'history', onPress: () => router.push('/history') },
-      { sfSymbol: 'person.crop.circle', accessibilityLabel: t('common.profile'), identifier: 'profile', onPress: () => router.push('/settings') }],
+    left: [streak.native],
+    right: historyProfile.native,
   });
 
   const tintFor = (tone: Tone) => ({
@@ -150,16 +150,8 @@ export default function AiScreen() {
       /> : null}
       <FallbackTabHeader
         title={t('tabs.ai')}
-        left={[leaderboard.fallback]}
-        right={[{
-          icon: <MessagesSquare size={21} color={colors.blue} />,
-          accessibilityLabel: t('history.title'),
-          onPress: () => router.push('/history'),
-        }, {
-          icon: <CircleUserRound size={21} color={colors.blue} />,
-          accessibilityLabel: t('common.profile'),
-          onPress: () => router.push('/settings'),
-        }]}
+        left={[streak.fallback]}
+        right={historyProfile.fallback}
       />
 
       <ScrollView
