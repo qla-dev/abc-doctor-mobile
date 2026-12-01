@@ -1,6 +1,6 @@
 import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChartNoAxesCombined, ChevronRight, Crown, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -10,6 +10,7 @@ import { createGlobalStyles } from '@/theme/styles';
 import { List } from '@/components/common/List';
 import { OptionRow, SettingsRow } from '@/components/common/Rows';
 import { SectionHeader } from '@/components/common/SectionHeader';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { LearningProgress } from '@/components/common/LearningProgress';
@@ -158,9 +159,9 @@ export default function SettingsScreen() {
           onPress: closeProfile,
         })] : undefined,
         headerLeft: nativeHeader ? undefined : () => (
-          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={10} onPress={closeProfile}>
+          <HeaderCircleButton accessibilityLabel={closeLabel} onPress={closeProfile}>
             <X size={22} color={colors.blue} />
-          </Pressable>
+          </HeaderCircleButton>
         ),
         unstable_headerRightItems: nativeHeader ? () => [createNativeHeaderIconButtonItem({
           sfSymbol: 'chart.line.uptrend.xyaxis',
@@ -170,9 +171,9 @@ export default function SettingsScreen() {
           onPress: openProgress,
         })] : undefined,
         headerRight: nativeHeader ? undefined : () => (
-          <Pressable accessibilityRole="button" accessibilityLabel={progressTitle} hitSlop={10} onPress={openProgress}>
+          <HeaderCircleButton accessibilityLabel={progressTitle} onPress={openProgress}>
             <ChartNoAxesCombined size={22} color={colors.blue} />
-          </Pressable>
+          </HeaderCircleButton>
         ),
       }} />
       <LearningProgress key={studyRevision} streakDay={streakDay} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Bookmark, BookmarkCheck, ClipboardList, Lightbulb } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -10,6 +10,7 @@ import { AppButton } from '@/components/common/AppButton';
 import { BottomScrollEdge, BottomScrollEdgeProvider, useBottomScrollEdgeRef } from '@/components/common/BottomScrollEdge';
 import { HandbookTopicHeading } from '@/components/common/HandbookTopicHeading';
 import { SectionHeader } from '@/components/common/SectionHeader';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useHandbook } from '@/hooks/useHandbook';
 import { AppField } from '@/components/common/AppField';
@@ -102,7 +103,7 @@ function TopicDetail() {
           options={{
             title: t('topic.details'),
             headerRight: () => (
-              <Pressable
+              <HeaderCircleButton
                 accessibilityRole="button"
                 accessibilityLabel={t('handbook.bookmarked')}
                 onPress={() => { if (id) setBookmarked(Bookmarks.toggle(id)); }}
@@ -111,7 +112,7 @@ function TopicDetail() {
                 {bookmarked
                   ? <BookmarkCheck size={21} color={colors.blue} />
                   : <Bookmark size={21} color={colors.muted} />}
-              </Pressable>
+              </HeaderCircleButton>
             ),
           }}
         />

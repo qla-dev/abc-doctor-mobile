@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import type BottomSheet from '@gorhom/bottom-sheet';
 import { ClipboardList, HeartPulse, Microscope, Search, Stethoscope, Syringe, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -63,9 +64,9 @@ export function PracticeScenarioSheet({ scenarios, selectedIds, onSave, onClose 
     >
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t('practice.scenarios')}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} hitSlop={10} onPress={() => sheet.current?.close()}>
+        <HeaderCircleButton accessibilityLabel={t('common.cancel')} onPress={() => sheet.current?.close()}>
           <X size={22} color={colors.text} />
-        </Pressable>
+        </HeaderCircleButton>
       </View>
       <ChoiceCards
         inBottomSheet

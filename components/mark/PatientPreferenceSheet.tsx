@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import type BottomSheet from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,9 +82,9 @@ export function PatientPreferenceSheet({ field, setup, onSave, onClose }: {
         <View style={styles.quickBody}>
           <View style={styles.quickHeading}>
             <Text accessibilityRole="header" style={[styles.quickTitle, { color: colors.text }]}>{t('setup.quickStart')}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} hitSlop={10} onPress={() => sheet.current?.close()}>
+            <HeaderCircleButton accessibilityLabel={t('common.cancel')} onPress={() => sheet.current?.close()}>
               <X size={22} color={colors.text} />
-            </Pressable>
+            </HeaderCircleButton>
           </View>
           <Text style={[styles.description, { color: colors.secondaryText }]}>{t('setup.quickStartDescription')}</Text>
         </View>

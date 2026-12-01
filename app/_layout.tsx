@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
@@ -12,7 +13,8 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
-import { LanguageProvider } from '@/context/LanguageContext';
+import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { PracticeLogin } from '@/components/mark/PracticeLogin';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/auth/AuthScreen';
@@ -31,6 +33,7 @@ const queryClient = new QueryClient({
 function RootStack() {
   const { ready, authenticated } = useAuth();
   const { colors, resolvedMode } = useTheme();
+  const { t } = useLanguage();
   const glassActive = useLiquidGlassActive();
   const isDark = resolvedMode === 'dark';
 
@@ -73,9 +76,14 @@ function RootStack() {
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
-        screenOptions={{
+        screenOptions={({ navigation }) => ({
           // Chevron only: the route group name is an implementation detail.
           headerBackButtonDisplayMode: 'minimal',
+          headerLeft: glassActive ? undefined : ({ canGoBack }) => canGoBack ? (
+            <HeaderCircleButton accessibilityLabel={t('common.back')} onPress={() => navigation.goBack()}>
+              <ChevronLeft size={22} color={colors.blue} />
+            </HeaderCircleButton>
+          ) : null,
           headerShadowVisible: false,
           headerTintColor: colors.blue,
           headerTitleStyle: { color: colors.text },
@@ -91,7 +99,7 @@ function RootStack() {
           // Browser ScrollViews do not apply native automatic header insets.
           headerTransparent: glassActive,
           headerStyle: { backgroundColor: glassActive ? 'transparent' : colors.background },
-        }}
+        })}
         /**
          * The back chevron is drawn by the OS and has no press handler to hang a haptic on, so the
          * start of the dismiss animation stands in for the tap — the earliest signal there is.

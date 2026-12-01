@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { BottomSheetBackdrop, BottomSheetFooter, BottomSheetModal, BottomSheetScrollView, type BottomSheetBackdropProps, type BottomSheetFooterProps } from '@gorhom/bottom-sheet';
@@ -158,9 +159,9 @@ function TestSetupContent({ mode, kind, onClose }: TestSetupSheetProps) {
         <View style={styles.body}>
           <View style={styles.header}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={8} onPress={dismiss}>
+            <HeaderCircleButton accessibilityLabel={t('common.close')} onPress={dismiss}>
               <X size={22} color={colors.text} />
-            </Pressable>
+            </HeaderCircleButton>
           </View>
           <Text style={[styles.note, { color: colors.secondaryText }]}>{t(`quiz.testSetup.${mode}`)}</Text>
         </View>

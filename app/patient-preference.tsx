@@ -10,6 +10,7 @@ import { GlassPanel } from '@/components/common/GlassPanel';
 import { useLanguage } from '@/context/LanguageContext';
 import { CASE_MINUTE_STEP, DEFAULT_CASE_MINUTES, MAX_CASE_MINUTES, MIN_CASE_MINUTES, parseCaseMinutes } from '@/lib/caseTimer';
 import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
+import { HEADER_CIRCLE_SIZE, HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -69,9 +70,9 @@ export default function PatientPreferenceScreen() {
       }} />
       {!nativeHeader ? (
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={dismiss} style={[styles.close, { backgroundColor: colors.card }]}>
+          <HeaderCircleButton accessibilityLabel={closeLabel} onPress={dismiss}>
             <X size={20} color={colors.text} />
-          </Pressable>
+          </HeaderCircleButton>
           <Text numberOfLines={1} style={[styles.headerTitle, { color: colors.text }]}>{headerTitle}</Text>
           <View style={styles.close} />
         </View>
@@ -140,7 +141,7 @@ function MinuteStepper({ minutes, tint, onChange }: { minutes: number; tint: str
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 20 },
-  close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  close: { width: HEADER_CIRCLE_SIZE },
   headerTitle: { flex: 1, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   content: { flex: 1, paddingBottom: 12 },
   title: { fontSize: 30, fontWeight: '700', marginHorizontal: 20 },

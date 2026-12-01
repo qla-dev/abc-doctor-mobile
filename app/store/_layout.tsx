@@ -1,6 +1,6 @@
-import { Pressable } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { X } from 'lucide-react-native';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { useLanguage } from '@/context/LanguageContext';
 import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
@@ -37,9 +37,9 @@ export default function StoreLayout() {
           onPress: closeStoreScreen,
         })] : undefined,
         headerLeft: glass ? undefined : () => (
-          <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={10} onPress={closeStoreScreen}>
+          <HeaderCircleButton accessibilityLabel={closeLabel} onPress={closeStoreScreen}>
             <X size={23} color={colors.text} />
-          </Pressable>
+          </HeaderCircleButton>
         ),
         contentStyle: { backgroundColor: colors.background },
       }}

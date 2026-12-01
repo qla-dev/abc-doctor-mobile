@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useNativeIOSHeadersActive, useNativeIOSTabsActive } from '@/lib/nativeTabBarPreference';
+import { HEADER_CIRCLE_SIZE, HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 
 /**
  * Adjusted from fitness's TabHeader. Structure and every measurement are theirs; the fitness
@@ -13,7 +14,7 @@ import { useNativeIOSHeadersActive, useNativeIOSTabsActive } from '@/lib/nativeT
  */
 
 /** Tap target for each header button, and the gap that keeps them apart. */
-const BUTTON_SIZE = 44;
+const BUTTON_SIZE = HEADER_CIRCLE_SIZE;
 const BUTTON_GAP = 4;
 
 /**
@@ -97,24 +98,21 @@ const TabHeader: React.FC<TabHeaderProps> = ({
     dateButton: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, minHeight: BUTTON_SIZE },
     dateLabel: { color: colors.text, fontSize: 16, fontWeight: '500' },
     title: { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },
-    button: { width: BUTTON_SIZE, height: BUTTON_SIZE, alignItems: 'center', justifyContent: 'center' },
   });
 
   const renderAction = (action: TabHeaderAction, index: number) => (
-    <TouchableOpacity
+    <HeaderCircleButton
       key={index}
       onPress={withHaptic(action.onPress)}
-      accessibilityRole="button"
       accessibilityLabel={action.accessibilityLabel}
-      style={styles.button}
     >
       {action.icon}
-    </TouchableOpacity>
+    </HeaderCircleButton>
   );
 
   return (
     <View style={styles.bar}>
-      <View style={styles.slot}>
+      <View style={[styles.slot, { gap: BUTTON_GAP }]}>
         {dateLabel ? (
           <TouchableOpacity
             onPress={onDatePress ? withHaptic(onDatePress) : undefined}

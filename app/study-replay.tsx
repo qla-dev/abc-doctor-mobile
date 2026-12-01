@@ -1,11 +1,12 @@
 import { useContext, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { AppButton } from '@/components/common/AppButton';
+import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { EmptyContent } from '@/components/common/EmptyContent';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ClipboardList, Layers, MessagesSquare } from 'lucide-react-native';
@@ -44,14 +45,14 @@ function StudyReplay({ id }: { id: number }) {
   const headerOptions = {
     title,
     headerRight: cards.length ? () => (
-      <Pressable
+      <HeaderCircleButton
         accessibilityRole="button"
         accessibilityLabel={t('quiz.openConversation')}
         hitSlop={10}
         onPress={() => router.push({ pathname: '/mark', params: { conversationId: String(id) } })}
       >
         <MessagesSquare size={21} color={colors.blue} />
-      </Pressable>
+      </HeaderCircleButton>
     ) : undefined,
   };
 
