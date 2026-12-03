@@ -1,9 +1,10 @@
-import { setConversationUser } from '@/stores/conversationStorage';
-import { apiRequest, setAccessToken, setUnauthorizedHandler } from '@/lib/api';
+import { removeAccountConversationData, setConversationUser } from '@/stores/conversationStorage';
+import { apiRequest, setAccessToken, setApiAuthToken, setUnauthorizedHandler } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { authStorage } from '@/lib/authStorage';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { setApiAuthToken } from '@/lib/api';
+import { resetAll } from '@/services/storage';
+import { clearPurchaseSession } from '@/lib/purchases';
 
 export type User = {
   id: number;
@@ -19,6 +20,7 @@ type AuthContextValue = {
   authenticated: boolean;
   signIn: (token: string, user: User) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<{ apple_revoke_manually: boolean }>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -35,13 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setConversationUser(null); setToken(null); setUser(null); queryClient.clear();
-      void authStorage.remove(TOKEN_KEY); void authStorage.remove(USER_KEY);
-    });
-    return () => setUnauthorizedHandler(null);
+  const clearSession = useCallback(async () => {
+    setConversationUser(null);
+    setAccessToken(null);
+    setApiAuthToken(null);
+    queryClient.clear();
+    setToken(null);
+    setUser(null);
+    await Promise.allSettled([authStorage.remove(TOKEN_KEY), authStorage.remove(USER_KEY), clearPurchaseSession()]);
   }, [queryClient]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => { void clearSession(); });
+    return () => setUnauthorizedHandler(null);
+  }, [clearSession]);
 
   useEffect(() => {
     let active = true;
@@ -81,22 +90,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    try { await apiRequest('/auth/logout', { method: 'POST' }); } catch (e) { if ((e as {status?:number}).status !== 401) throw e; }
-    setConversationUser(null);
-    setAccessToken(null);
-    queryClient.clear();
-    setToken(null);
-    setUser(null);
-    setApiAuthToken(null);
-    await Promise.all([
-      authStorage.remove(TOKEN_KEY),
-      authStorage.remove(USER_KEY),
-    ]);
-  }, [queryClient]);
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch (e) {
+      if ((e as {status?:number}).status === 401) return;
+      throw e;
+    }
+    await clearSession();
+  }, [clearSession]);
+
+  const deleteAccount = useCallback(async () => {
+    const result = await apiRequest<{ apple_revoke_manually: boolean }>('/auth/account', {
+      method: 'DELETE', body: JSON.stringify({ confirm: true }),
+    });
+    try {
+      resetAll();
+      if (user) removeAccountConversationData(user.id);
+    } finally {
+      await clearSession();
+    }
+    return result;
+  }, [clearSession, user]);
 
   const value = useMemo(
-    () => ({ user, token, ready, authenticated: Boolean(token), signIn, signOut }),
-    [user, token, ready, signIn, signOut]
+    () => ({ user, token, ready, authenticated: Boolean(token), signIn, signOut, deleteAccount }),
+    [user, token, ready, signIn, signOut, deleteAccount]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

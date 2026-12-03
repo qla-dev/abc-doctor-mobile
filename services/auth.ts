@@ -29,10 +29,10 @@ export const Auth = {
       body: JSON.stringify({ id_token: idToken }),
     }),
 
-  apple: (identityToken: string, fullName?: string) =>
+  apple: (identityToken: string, fullName?: string, authorizationCode?: string | null) =>
     apiRequest<SocialAuthResponse>('/auth/apple', {
       method: 'POST',
-      body: JSON.stringify({ identity_token: identityToken, full_name: fullName || undefined }),
+      body: JSON.stringify({ identity_token: identityToken, full_name: fullName || undefined, authorization_code: authorizationCode }),
     }),
 
   logout: () => apiRequest<null>('/auth/logout', { method: 'POST' }),

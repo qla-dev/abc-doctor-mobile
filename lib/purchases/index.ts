@@ -27,6 +27,10 @@ export async function identifyUser(userId: number) {
   if (!isWeb) await native().identify(userId);
 }
 
+export async function clearPurchaseSession() {
+  if (!isWeb) await native().logout();
+}
+
 export async function getStorePrices() {
   return isWeb ? web().storePrices() : native().storePrices();
 }

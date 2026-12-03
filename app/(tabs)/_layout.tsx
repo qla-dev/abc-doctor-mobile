@@ -5,6 +5,7 @@ import { BookOpen, Home, ListChecks, Sparkles } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { useNativeIOSTabsActive } from '@/lib/nativeTabBarPreference';
+import { FallbackTabBar } from '@/components/navigation/FallbackTabBar';
 
 const TAB_SCREEN_LISTENERS = { tabPress: () => void Haptics.selectionAsync() };
 
@@ -48,23 +49,16 @@ function IosTabs() {
  * TabsLayout's NativeTabsLayout / FallbackTabsLayout pair.
  */
 function FallbackTabs() {
-  const { colors } = useTheme();
   const { t } = useLanguage();
   return (
     <Tabs
       screenListeners={TAB_SCREEN_LISTENERS}
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.blue,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.separator },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={props => <FallbackTabBar {...props} />}
     >
       <Tabs.Screen name="(home)" options={{ title: t('tabs.home'), tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
       <Tabs.Screen name="quiz" options={{ title: t('tabs.tests'), tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
       <Tabs.Screen name="handbook" options={{ title: t('tabs.handbook'), tabBarIcon: ({ color, size }) => <BookOpen color={color} size={size} /> }} />
-      {/* Last here too: this bar has no separate slot to give him, and the order is the only
-          thing that can say the same. */}
       <Tabs.Screen name="ai" options={{ title: t('tabs.ai'), tabBarIcon: ({ color, size }) => <Sparkles color={color} size={size} /> }} />
     </Tabs>
   );

@@ -87,7 +87,10 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
         ],
       });
       if (!credential.identityToken) throw new Error('Apple nije vratio token.');
-      await Auth.linkMethod('apple', { identity_token: credential.identityToken });
+      await Auth.linkMethod('apple', {
+        identity_token: credential.identityToken,
+        ...(credential.authorizationCode ? { authorization_code: credential.authorizationCode } : {}),
+      });
       onUpdated();
     } catch (e: any) {
       const code = String(e?.code ?? '').toUpperCase();

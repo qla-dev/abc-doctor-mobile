@@ -5,6 +5,7 @@ import { Crown, Check, MessageCircle, Mic, Shield } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { PurchaseScreen } from '@/components/common/PurchaseScreen';
+import { useLanguage } from '@/context/LanguageContext';
 import { AppCard } from '@/components/common/AppCard';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
 import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
@@ -33,6 +34,7 @@ const PERIOD_OPTIONS: { value: Period; label: string }[] = [
 
 export default function SubscriptionScreen() {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const router = useRouter();
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
@@ -155,6 +157,7 @@ export default function SubscriptionScreen() {
           );
         })}
       </AppCard>
+      <Text style={[s.renewal, { color: colors.muted }]}>{t('legal.renewal')}</Text>
     </PurchaseScreen>
   );
 }
@@ -181,4 +184,5 @@ const s = StyleSheet.create({
   featuresTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   featureText: { fontSize: 14, fontWeight: '500' },
+  renewal: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
 });

@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useNativeIOSHeadersActive, useNativeIOSTabsActive } from '@/lib/nativeTabBarPreference';
 import { HEADER_CIRCLE_SIZE, HeaderCircleButton } from '@/components/common/HeaderCircleButton';
+import { fallbackTabBarInset } from '@/components/navigation/FallbackTabBar';
 
 /**
  * Adjusted from fitness's TabHeader. Structure and every measurement are theirs; the fitness
@@ -161,13 +162,12 @@ export function FallbackTabHeader(props: TabHeaderProps) {
  * is not a scroll view. The native bar floats over the screen and only insets scroll views, so
  * such content has to clear it itself. UIKit already reports the cost: RNSTabsScreenComponentView
  * is an RNSSafeAreaProviding returning the view's own `safeAreaInsets`, and UITabBarController
- * adds its bar's height to its children's bottom inset — so `insets.bottom` is the bar plus the
- * home indicator, with no tab-bar constant to guess at. Under the JS bar, which shortens the
- * screen rather than floating over it, the same expression collapses to just the gap.
+ * adds its bar's height to its children's bottom inset. The floating fallback reserves its own height.
  */
 export function useTabBarClearance() {
   const insets = useSafeAreaInsets();
-  return insets.bottom + 12;
+  const usesNativeTabs = useNativeIOSTabsActive();
+  return (usesNativeTabs ? insets.bottom : fallbackTabBarInset(insets.bottom)) + 12;
 }
 
 /**
@@ -176,9 +176,7 @@ export function useTabBarClearance() {
  */
 export function useTabScrollPadding() {
   const insets = useSafeAreaInsets();
-  // Keyed to the TAB BAR, not the header: on iOS before the glass APIs the native header is on
-  // while the tab bar is the JS one, and that bar adds no inset of its own.
   const usesNativeTabs = useNativeIOSTabsActive();
   if (usesNativeTabs) return 16;
-  return insets.bottom + 60;
+  return fallbackTabBarInset(insets.bottom) + 16;
 }

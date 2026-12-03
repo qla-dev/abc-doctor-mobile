@@ -5,6 +5,7 @@ import { FooterCta } from '@/components/common/Sheets';
 import { purchasesAvailable } from '@/lib/purchases';
 import { useTheme } from '@/theme/ThemeProvider';
 import { createGlobalStyles } from '@/theme/styles';
+import { LegalLinks } from '@/components/common/LegalLinks';
 
 type Props = PropsWithChildren<{
   buyLabel: string;
@@ -28,6 +29,7 @@ export function PurchaseScreen({ children, buyLabel, buying, disabled, error, on
         showsVerticalScrollIndicator={false}
       >
         {children}
+        <LegalLinks pages={['privacy', 'terms']} />
       </ScrollView>
       <FooterCta>
         {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: colors.red }]}>{error}</Text> : null}

@@ -101,9 +101,7 @@ function RootStack() {
           headerStyle: { backgroundColor: glassActive ? 'transparent' : colors.background },
         })}
         /**
-         * The back chevron is drawn by the OS and has no press handler to hang a haptic on, so the
-         * start of the dismiss animation stands in for the tap — the earliest signal there is.
-         * fitness does the same in its popScreenListeners.
+         * A closing transition covers both back buttons and swipe-to-dismiss gestures.
          */
         screenListeners={({ navigation }) => ({
           transitionStart: event => {

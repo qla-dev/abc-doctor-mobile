@@ -1,4 +1,24 @@
 {
+  "legal": {
+    "pages": { "privacy": "Politika privatnosti", "terms": "Uslovi korištenja", "support": "Podrška", "delete-account": "Pomoć s brisanjem računa" },
+    "settings": "Podaci i privatnost",
+    "openFailed": "Stranicu nije moguće otvoriti.",
+    "sessionChanged": "Sesija se promijenila. Pokušaj ponovo.",
+    "deleteTitle": "Izbriši račun",
+    "deleteBody": "Želiš li trajno izbrisati račun i povezane podatke o učenju? Brisanje se ne može poništiti. Pretplatu otkaži zasebno u App Storeu ili Google Playu.",
+    "deleted": "Tvoj račun je izbrisan.",
+    "deleteFailed": "Račun nije moguće izbrisati",
+    "appleManual": "Tvoj ABC Doctors račun je izbrisan. Za uklanjanje preostale Apple dozvole otvori Apple račun, odaberi Prijava putem Applea i ukloni ABC Doctors.",
+    "appleAccount": "Otvori Apple račun",
+    "aiTitle": "Dijeliti materijale s AI pružaocima?",
+    "aiBody": "MarkAI šalje poslani tekst, slike za učenje i relevantan kontekst razgovora OpenRouteru i odabranim pružaocima modela. OpenAI obrađuje glasovne sesije i zvuk koji pošalješ na transkripciju. Odgovori i transkripti mogu se sačuvati na tvom računu. Koristi izmišljene ili anonimizovane materijale i ne šalji identitet pacijenata. Pristanak možeš povući u Profilu → Podaci i privatnost.",
+    "aiAllow": "Dozvoli AI obradu",
+    "aiDecline": "Ne dijeli",
+    "aiRequired": "Dozvoli AI obradu za korištenje ove mogućnosti MarkAI.",
+    "aiWithdraw": "Povuci dozvolu za AI obradu",
+    "aiPermission": "Dozvola za AI obradu",
+    "renewal": "Pretplate se automatski obnavljaju do otkazivanja. Upravljaj njima na računu trgovine s kojeg su kupljene."
+  },
   "tabs": {
     "tests": "Testovi",
     "home": "Početna",

@@ -17,6 +17,7 @@ import { LearningProgress } from '@/components/common/LearningProgress';
 import { resetAll } from '@/services/storage';
 import { Auth, type AccountInfo, type SignInMethod } from '@/services/auth';
 import { SignInMethodRow } from '@/components/auth/SignInMethodRow';
+import { AccountPrivacy } from '@/components/auth/AccountPrivacy';
 import type { ThemeMode } from '@/theme/colors';
 import { usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchases';
 import { apiRequest } from '@/lib/api';
@@ -350,6 +351,7 @@ export default function SettingsScreen() {
 
       <SectionHeader title={t('settings.data')} />
       <AppButton label={t('settings.reset')} tone="danger" onPress={confirmReset} full />
+      <AccountPrivacy />
 
       <SectionHeader title="" />
       <AppButton label="Odjavi se" onPress={() => void signOut().catch(e => Alert.alert('Greška', e.message))} full />

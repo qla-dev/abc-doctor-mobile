@@ -8,6 +8,12 @@ export function setConversationUser(userId: number | null) {
 }
 export function conversationKey(key: string) { return `${activeUserId}:${key}`; }
 
+export function removeAccountConversationData(userId: number) {
+  for (const key of conversationStorage.getAllKeys()) {
+    if (key.startsWith(`${userId}:`)) conversationStorage.remove(key);
+  }
+}
+
 export function caseHintsKey(conversationId: number) {
   return conversationKey(`case-hints:${conversationId}`);
 }

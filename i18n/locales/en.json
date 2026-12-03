@@ -1,4 +1,24 @@
 {
+  "legal": {
+    "pages": { "privacy": "Privacy policy", "terms": "Terms of use", "support": "Support", "delete-account": "Account deletion help" },
+    "settings": "Data and privacy",
+    "openFailed": "This page could not be opened.",
+    "sessionChanged": "The sign-in session changed. Please try again.",
+    "deleteTitle": "Delete account",
+    "deleteBody": "Permanently delete your account and associated study data? This cannot be undone. Cancel any subscription separately in the App Store or Google Play.",
+    "deleted": "Your account was deleted.",
+    "deleteFailed": "Could not delete the account",
+    "appleManual": "Your ABC Doctors account was deleted. To remove the remaining Apple sign-in authorization, open your Apple Account, choose Sign in with Apple, and remove ABC Doctors.",
+    "appleAccount": "Open Apple Account",
+    "aiTitle": "Share study data with AI providers?",
+    "aiBody": "MarkAI sends the text and study images you submit, plus relevant conversation context, to OpenRouter and its selected model providers. OpenAI processes voice sessions and audio you submit for transcription. Replies and transcripts may be saved to your ABC Doctors account. Use fictional or anonymized material and do not enter identifiable patient data. You can withdraw permission in Profile → Data and privacy.",
+    "aiAllow": "Allow AI processing",
+    "aiDecline": "Do not share",
+    "aiRequired": "Allow AI processing to use this MarkAI feature.",
+    "aiWithdraw": "Withdraw AI processing permission",
+    "aiPermission": "AI processing permission",
+    "renewal": "Subscriptions renew automatically unless canceled. Manage or cancel them in the store account used to subscribe."
+  },
   "tabs": {
     "tests": "Tests",
     "home": "Home",

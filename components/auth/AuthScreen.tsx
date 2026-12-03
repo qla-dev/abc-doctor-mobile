@@ -12,6 +12,9 @@ import { useAuth } from '@/context/AuthContext';
 import { AppleIcon, GoogleIcon } from '@/components/auth/SocialIcons';
 import { LoginParticles } from '@/components/auth/LoginParticles';
 import { AppButton } from '@/components/common/AppButton';
+import { LegalLinks } from '@/components/common/LegalLinks';
+import { useLanguage } from '@/context/LanguageContext';
+import { openLegalPage } from '@/lib/publicSite';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Auth } from '@/services/auth';
 import { playClickSound } from '@/lib/sound';
@@ -35,13 +38,12 @@ const reversedGoogleClientId = googleConfig.iosClientId
 const reversedAndroidGoogleClientId = googleConfig.androidClientId
   ? `com.googleusercontent.apps.${googleConfig.androidClientId.replace('.apps.googleusercontent.com', '')}`
   : null;
-const PRIVACY_URL = 'https://qla.dev/abc/privacy';
-const TERMS_URL = 'https://qla.dev/abc/terms';
 
 WebBrowser.maybeCompleteAuthSession();
 
 export function AuthScreen() {
   const { signIn } = useAuth();
+  const { language, t } = useLanguage();
   const { colors, resolvedMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -105,13 +107,10 @@ export function AuthScreen() {
     return code === 'ERR_REQUEST_CANCELED' || code === 'ERR_REQUEST_CANCELLED';
   };
 
-  const openLegalLink = (url: string) => {
+  const openPrivacy = () => {
     void Haptics.selectionAsync();
     void playClickSound();
-    void WebBrowser.openBrowserAsync(url, {
-      controlsColor: colors.blue,
-      toolbarColor: colors.card,
-    });
+    void openLegalPage('privacy', language).catch(() => Alert.alert(t('legal.openFailed')));
   };
 
   const handleSignIn = async (provider: 'apple' | 'google') => {
@@ -149,7 +148,7 @@ export function AuthScreen() {
       setPromptingProvider(null);
       setSigningInProvider('apple');
       const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
-      await finishSignIn(await Auth.apple(credential.identityToken, fullName));
+      await finishSignIn(await Auth.apple(credential.identityToken, fullName, credential.authorizationCode));
     } catch (error) {
       if (isAuthCancellation(error)) {
         showAuthCancelled();
@@ -274,24 +273,7 @@ export function AuthScreen() {
               onPress={() => void handleEmailLogin()}
               full
             />
-            <View style={a.legalOptions}>
-              {[
-                ['Privatnost', PRIVACY_URL],
-                ['Uslovi korištenja', TERMS_URL],
-              ].map(([label, url], index) => (
-                <View key={url} style={a.legalOption}>
-                  {index > 0 && <Text style={[a.legalSeparator, { color: colors.muted }]}>•</Text>}
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel={`Otvori: ${label}`}
-                    onPress={() => openLegalLink(url)}
-                    style={({ pressed }) => pressed && { opacity: .55 }}
-                  >
-                    <Text style={[a.legalOptionText, { color: colors.muted }]}>{label}</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
+            <LegalLinks />
           </View>
         </ScrollView>
         <Animated.View
@@ -330,7 +312,7 @@ export function AuthScreen() {
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Otvori politiku privatnosti"
-            onPress={() => openLegalLink(PRIVACY_URL)}
+            onPress={openPrivacy}
             style={({ pressed }) => [a.consentRow, pressed && { opacity: .55 }]}
           >
             <Text style={a.consentText}>
@@ -373,24 +355,7 @@ export function AuthScreen() {
               icon={<Mail size={18} color={colors.blue} />}
               onPress={() => { void Haptics.selectionAsync(); setShowEmailLogin(true); }}
             />
-            <View style={a.legalOptions}>
-              {[
-                ['Privatnost', PRIVACY_URL],
-                ['Uslovi korištenja', TERMS_URL],
-              ].map(([label, url], index) => (
-                <View key={url} style={a.legalOption}>
-                  {index > 0 && <Text style={[a.legalSeparator, { color: colors.muted }]}>•</Text>}
-                  <Pressable
-                    accessibilityRole="link"
-                    accessibilityLabel={`Otvori: ${label}`}
-                    onPress={() => openLegalLink(url)}
-                    style={({ pressed }) => pressed && { opacity: .55 }}
-                  >
-                    <Text style={[a.legalOptionText, { color: colors.muted }]}>{label}</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
+            <LegalLinks />
           </View>
         </View>
       </View>
@@ -422,10 +387,6 @@ const a = StyleSheet.create({
   consentRow: { minHeight: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   consentText: { color: '#8C93A3', textAlign: 'center', fontSize: 10, lineHeight: 15 },
   consentLink: { fontWeight: '800' },
-  legalOptions: { minHeight: 18, marginTop: -3, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  legalOption: { flexDirection: 'row', alignItems: 'center' },
-  legalSeparator: { marginHorizontal: 8, fontSize: 10 },
-  legalOptionText: { fontSize: 10, lineHeight: 14, fontWeight: '800' },
   transition: { zIndex: 100, alignItems: 'center', justifyContent: 'center', gap: 10 },
   transitionLogo: { width: 74, height: 74, borderRadius: 17 },
   transitionText: { fontFamily: 'FacebookSansBold', fontSize: 24 },
