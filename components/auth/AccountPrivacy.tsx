@@ -7,9 +7,9 @@ import { AppButton } from '@/components/common/AppButton';
 import { LegalLinks } from '@/components/common/LegalLinks';
 import { SectionHeader } from '@/components/common/SectionHeader';
 
-export function AccountPrivacy() {
+export function AccountPrivacy({ onReset }: { onReset: () => void }) {
   const { t } = useLanguage();
-  const { deleteAccount } = useAuth();
+  const { deleteAccount, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   const [allowed, setAllowed] = useState(hasAiConsent);
   const deleting = useRef(false);
@@ -63,7 +63,10 @@ export function AccountPrivacy() {
       <SectionHeader title={t('legal.settings')} />
       <LegalLinks pages={['privacy', 'terms', 'support', 'delete-account']} />
       <AppButton label={t(allowed ? 'legal.aiWithdraw' : 'legal.aiPermission')} tone="secondary" onPress={changeAiConsent} full />
+      <SectionHeader title={t('settings.data')} />
+      <AppButton label={t('settings.reset')} tone="danger" onPress={onReset} disabled={busy} full />
       <AppButton label={t('legal.deleteTitle')} tone="danger" disabled={busy} loading={busy} onPress={confirmDeletion} full />
+      <AppButton label={t('settings.signOut')} disabled={busy} onPress={() => { void signOut().catch(error => Alert.alert(t('settings.signOutFailed'), error instanceof Error ? error.message : undefined)); }} full />
     </>
   );
 }

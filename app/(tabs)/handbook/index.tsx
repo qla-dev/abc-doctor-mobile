@@ -1,17 +1,17 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FallbackTabHeader, useTabScrollPadding } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
 import { useStreakControl } from '@/hooks/useStreakControl';
 import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
-import { BookOpen, Search } from 'lucide-react-native';
+import { BookOpen } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
-import { GlassPanel } from '@/components/common/GlassPanel';
+import { CatalogSearchField } from '@/components/common/CatalogSearchField';
 import { List } from '@/components/common/List';
 import { ListItem } from '@/components/common/ListItem';
 import { Badge } from '@/components/common/Badge';
@@ -29,7 +29,6 @@ export default function HandbookScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const [accessoryHeight, setAccessoryHeight] = useState(0);
-  const [searchFocused, setSearchFocused] = useState(false);
   const resultsScroll = useRef<ScrollViewInstance>(null);
   const streak = useStreakControl();
   const historyProfile = useHistoryProfileControls();
@@ -66,9 +65,6 @@ export default function HandbookScreen() {
 
   const styles = StyleSheet.create({
     floatingAccessory: { position: 'absolute', left: 0, right: 0, zIndex: 10 },
-    search: { marginHorizontal: 16, marginBottom: 12 },
-    searchRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
-    input: { flex: 1, height: 23, color: colors.text, fontSize: 16, paddingTop: 0, paddingBottom: 2, paddingHorizontal: 0, includeFontPadding: false },
     count: { color: colors.muted, fontSize: 12.5 },
   });
 
@@ -84,25 +80,7 @@ export default function HandbookScreen() {
         onLayout={event => setAccessoryHeight(event.nativeEvent.layout.height)}
         style={usesNativeHeader ? [styles.floatingAccessory, { top: headerHeight }] : undefined}
       >
-        <GlassPanel interactive radius={10} style={styles.search}>
-          <View style={[styles.searchRow, { borderColor: searchFocused ? colors.blue : 'transparent' }]}>
-            <Search size={18} color={colors.muted} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setSearchFocused(false)}
-              accessibilityLabel={t('handbook.search')}
-              placeholder={t('handbook.search')}
-              placeholderTextColor={colors.muted}
-              style={styles.input}
-              returnKeyType="search"
-              autoCapitalize="none"
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-            />
-          </View>
-        </GlassPanel>
+        <CatalogSearchField value={query} onChangeText={setQuery} placeholder={t('handbook.search')} />
         {fields?.length ? (
           <HandbookFieldTabs fields={fields} value={fieldId} allLabel={t('handbook.allCategories')} onChange={setFieldId} />
         ) : null}
@@ -140,7 +118,8 @@ export default function HandbookScreen() {
                   key={topic.id}
                   title={topic.title}
                   subtitle={topic.subtitle}
-                  trailing={<Badge label={topic.category} tone="indigo" />}
+                  trailing={<Badge label={topic.category} tone="indigo" singleLine />}
+                  compact
                   onPress={() => router.push(`/topic/${topic.id}`)}
                   last={index === results.length - 1}
                 />

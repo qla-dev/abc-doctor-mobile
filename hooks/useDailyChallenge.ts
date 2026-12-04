@@ -3,8 +3,9 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api';
-import type { QuizScore } from '@/lib/learningProgress';
-import { readLearningXpDays, subscribeToLearningProgress } from '@/stores/learningActivity';
+import { learningDayFromDateString, type QuizScore } from '@/lib/learningProgress';
+import { readLearningXpDays, recordLearningChallengeCompletion, subscribeToLearningProgress } from '@/stores/learningActivity';
+import { conversationKey } from '@/stores/conversationStorage';
 
 type QuizQuestion = { prompt: string; options: string[] };
 export type ChallengeListing = { id: number; day: string; title: string };
@@ -71,10 +72,16 @@ export function useDailyChallenge() {
   return useQuery(dailyStatusQuery);
 }
 
-export function submitDailyChallenge(challenge: DailyChallenge, answers: number[]) {
-  return apiRequest<ChallengeReview>(`/daily-challenge/${challenge.id}/submit`, {
+export async function submitDailyChallenge(challenge: DailyChallenge, answers: number[]) {
+  const scope = conversationKey('');
+  const review = await apiRequest<ChallengeReview>(`/daily-challenge/${challenge.id}/submit`, {
     method: 'POST', body: JSON.stringify({ revision: challenge.revision, answers }),
   });
+  const day = learningDayFromDateString(review.day);
+  if (day !== undefined && scope === conversationKey('')) {
+    try { recordLearningChallengeCompletion(day); } catch { /* The daily status refresh can recover the completion. */ }
+  }
+  return review;
 }
 
 export function useLearningXpSync(userId: number | undefined) {

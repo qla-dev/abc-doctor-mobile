@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Button, Text, TextInput, View } from "react-native";
 import { apiRequest } from "@/lib/api";
 import { useAuth, type User } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useTheme } from "@/theme/ThemeProvider";
 export function PracticeLogin() {
   const { signIn } = useAuth();
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -19,8 +21,8 @@ export function PracticeLogin() {
         { method: "POST", body: JSON.stringify({ email, password }) },
       );
       await signIn(result.token, result.user);
-    } catch (e) {
-      setError((e as Error).message);
+    } catch {
+      setError(t('auth.checkCredentials'));
     } finally {
       setBusy(false);
     }
@@ -39,11 +41,11 @@ export function PracticeLogin() {
         ABC Doctors
       </Text>
       <Text style={{ color: colors.muted }}>
-        Sign in with the account provided by your administrator.
+        {t('auth.adminAccount')}
       </Text>
       <TextInput
-        accessibilityLabel="Email"
-        placeholder="Email"
+        accessibilityLabel={t('auth.emailAddress')}
+        placeholder={t('auth.emailAddress')}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         keyboardType="email-address"
@@ -59,8 +61,8 @@ export function PracticeLogin() {
         }}
       />
       <TextInput
-        accessibilityLabel="Password"
-        placeholder="Password"
+        accessibilityLabel={t('auth.password')}
+        placeholder={t('auth.password')}
         placeholderTextColor={colors.muted}
         secureTextEntry
         autoComplete="current-password"
@@ -80,7 +82,7 @@ export function PracticeLogin() {
         </Text>
       ) : null}
       <Button
-        title={busy ? "Signing in…" : "Sign in"}
+        title={t(busy ? 'auth.signingIn' : 'auth.signIn')}
         disabled={busy || !email || !password}
         onPress={() => void login()}
       />

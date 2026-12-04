@@ -3,6 +3,8 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
 import { CalendarDays } from 'lucide-react-native';
+import { useLanguage } from '@/context/LanguageContext';
+import { localeFor } from '@/lib/dateLabel';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export function AppDateField({ label, value, onChange, mode = 'date', minimumDate, maximumDate }: {
@@ -14,6 +16,8 @@ export function AppDateField({ label, value, onChange, mode = 'date', minimumDat
   maximumDate?: Date;
 }) {
   const { colors, resolvedMode } = useTheme();
+  const { language } = useLanguage();
+  const locale = localeFor(language);
   // iOS renders the picker inline and keeps it open; Android puts it in a modal that closes on
   // pick. Tracking one flag for both means the Android dialog reopens on every re-render.
   const [showAndroid, setShowAndroid] = useState(false);
@@ -30,8 +34,8 @@ export function AppDateField({ label, value, onChange, mode = 'date', minimumDat
   });
 
   const formatted = mode === 'time'
-    ? value.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : value.toLocaleDateString();
+    ? value.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    : value.toLocaleDateString(locale);
 
   return (
     <View style={{ gap: 6 }}>
@@ -42,6 +46,7 @@ export function AppDateField({ label, value, onChange, mode = 'date', minimumDat
           <DateTimePicker
             value={value}
             mode={mode}
+            locale={locale}
             display="compact"
             themeVariant={resolvedMode}
             minimumDate={minimumDate}

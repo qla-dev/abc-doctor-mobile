@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import { MessageSquare, Mic } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { catalogTopicTitle, skillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { CustomBottomSheet } from '@/components/common/Sheets';
@@ -90,10 +91,10 @@ export function MarkHistorySheet({ open, onClose, activeId, onSelect }: {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={styles.title}>
-                  {thread.patient?.name ?? thread.title ?? thread.skill?.name ?? t('ai.title')}
+                  {thread.patient?.name ?? (thread.title && thread.title !== thread.skill?.name ? catalogTopicTitle(t, thread.title) : thread.skill ? skillName(t, thread.skill) : t('ai.title'))}
                 </Text>
                 <Text numberOfLines={1} style={styles.meta}>
-                  {thread.patient ? t('skills.patient_simulator') : thread.skill?.name}
+                  {thread.patient ? t('skills.patient_simulator') : thread.skill ? skillName(t, thread.skill) : undefined}
                 </Text>
               </View>
               {/* The clock alone: a list of threads from today does not need the date on each row. */}

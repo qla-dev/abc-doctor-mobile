@@ -3,6 +3,14 @@ import type {
   NativeStackHeaderItemMenu,
   NativeStackNavigationOptions,
 } from 'expo-router/build/react-navigation/native-stack/types';
+import * as Haptics from 'expo-haptics';
+
+function withHeaderHaptic(onPress: () => void) {
+  return () => {
+    void Haptics.selectionAsync().catch(() => {});
+    onPress();
+  };
+}
 
 export function createIOSNativeHeaderOptions(
   actionTintColor: string,
@@ -55,7 +63,7 @@ export function createNativeHeaderTextButtonItem({
   return {
     type: 'button',
     label,
-    onPress,
+    onPress: withHeaderHaptic(onPress),
     tintColor,
     labelStyle: { fontSize: 17, fontWeight, color: tintColor },
     accessibilityLabel: accessibilityLabel ?? label,
@@ -146,7 +154,7 @@ export function createNativeHeaderIconButtonItem({
     type: 'button',
     label: '',
     icon: { type: 'sfSymbol', name: sfSymbol as never },
-    onPress,
+    onPress: withHeaderHaptic(onPress),
     tintColor,
     accessibilityLabel,
     identifier,

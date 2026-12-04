@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppButton } from '@/components/common/AppButton';
 import { ChoiceCards, type Choice } from '@/components/common/ChoiceCards';
 import { CustomBottomSheet } from '@/components/common/Sheets';
+import { catalogTextByValue } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import type { PracticeScenario } from '@/services/practice';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,8 +33,8 @@ export function PracticeScenarioSheet({ scenarios, selectedIds, onSave, onClose 
     const Icon = ICONS[index % ICONS.length];
     return {
       value: String(scenario.id),
-      label: scenario.name,
-      hint: scenario.workflow_name,
+      label: catalogTextByValue(t, 'practiceScenarioNames', scenario.name),
+      hint: catalogTextByValue(t, 'practiceWorkflowNames', scenario.workflow_name),
       tone: TONES[index % TONES.length],
       icon: props => <Icon {...props} />,
     };
@@ -64,7 +65,7 @@ export function PracticeScenarioSheet({ scenarios, selectedIds, onSave, onClose 
     >
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{t('practice.scenarios')}</Text>
-        <HeaderCircleButton accessibilityLabel={t('common.cancel')} onPress={() => sheet.current?.close()}>
+        <HeaderCircleButton accessibilityLabel={t('common.cancel')} hapticOnPress={false} onPress={() => sheet.current?.close()}>
           <X size={22} color={colors.text} />
         </HeaderCircleButton>
       </View>

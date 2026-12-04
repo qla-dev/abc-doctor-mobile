@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Mic, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { useLanguage } from '@/context/LanguageContext';
+import { localeFor } from '@/lib/dateLabel';
 import { useTheme } from '@/theme/ThemeProvider';
 import { PurchaseScreen } from '@/components/common/PurchaseScreen';
 import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
@@ -12,6 +14,8 @@ const BEST_VALUE_ID = 'abc.qla.dev.voice180';
 
 export default function VoiceScreen() {
   const { colors } = useTheme();
+  const { t, language } = useLanguage();
+  const locale = localeFor(language);
   const router = useRouter();
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
@@ -32,8 +36,7 @@ export default function VoiceScreen() {
       router.back();
     } catch (e) {
       if (e instanceof PurchaseCancelledError) return;
-      const msg = e instanceof Error ? e.message : 'Kupovina nije uspjela.';
-      setError(msg);
+      setError(t('store.failed'));
     } finally {
       setBuying(false);
     }
@@ -41,7 +44,7 @@ export default function VoiceScreen() {
 
   return (
     <PurchaseScreen
-      buyLabel={`Kupi ${product.minutes} minuta · ${priceLabel(prices.data, selected, product.listPrice)}`}
+      buyLabel={t('store.buyAmount', { amount: t('store.minuteCount', { count: product.minutes }), price: priceLabel(prices.data, selected, product.listPrice, locale) })}
       buying={buying}
       error={error}
       onBuy={() => void handleBuy()}
@@ -50,13 +53,13 @@ export default function VoiceScreen() {
         <View style={[s.heroIcon, { backgroundColor: colors.green + '18' }]}>
           <Mic size={28} color={colors.green} />
         </View>
-        <Text style={[s.heroTitle, { color: colors.text }]}>Dopuna minuta</Text>
+        <Text style={[s.heroTitle, { color: colors.text }]}>{t('store.topUpMinutes')}</Text>
         <Text style={[s.heroDesc, { color: colors.muted }]}>
-          Minute za glasovne razgovore s MarkAI u realnom vremenu.
+          {t('store.voiceExplanation')}
         </Text>
         {state != null && (
           <Text style={[s.balance, { color: colors.secondaryText }]}>
-            Trenutno stanje: <Text style={{ fontWeight: '800', color: colors.green }}>{state.voice_minutes}</Text> minuta
+            {t('store.balanceAmount', { amount: t('store.minuteCount', { count: state.voice_minutes }) })}
           </Text>
         )}
       </View>
@@ -69,7 +72,7 @@ export default function VoiceScreen() {
             {isBest && (
               <View style={[s.bestBadge, { backgroundColor: colors.green }]}>
                 <Sparkles size={12} color="#FFF" />
-                <Text style={s.bestBadgeText}>Najbolja vrijednost</Text>
+                <Text style={s.bestBadgeText}>{t('store.bestValue')}</Text>
               </View>
             )}
             <Pressable
@@ -83,11 +86,11 @@ export default function VoiceScreen() {
                 {active && <View style={[s.radioFill, { backgroundColor: colors.green }]} />}
               </View>
               <View style={s.cardBody}>
-                <Text style={[s.cardTitle, { color: colors.text }]}>{p.minutes} minuta</Text>
-                <Text style={[s.cardTag, { color: colors.muted }]}>jednokratno</Text>
+                <Text style={[s.cardTitle, { color: colors.text }]}>{t('store.minuteCount', { count: p.minutes })}</Text>
+                <Text style={[s.cardTag, { color: colors.muted }]}>{t('store.oneTime')}</Text>
               </View>
               <Text style={[s.cardPrice, { color: colors.text }]}>
-                {priceLabel(prices.data, p.productId, p.listPrice)}
+                {priceLabel(prices.data, p.productId, p.listPrice, locale)}
               </Text>
             </Pressable>
           </View>

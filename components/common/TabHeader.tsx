@@ -104,7 +104,7 @@ const TabHeader: React.FC<TabHeaderProps> = ({
   const renderAction = (action: TabHeaderAction, index: number) => (
     <HeaderCircleButton
       key={index}
-      onPress={withHaptic(action.onPress)}
+      onPress={action.onPress}
       accessibilityLabel={action.accessibilityLabel}
     >
       {action.icon}

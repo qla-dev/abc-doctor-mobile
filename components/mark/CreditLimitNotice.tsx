@@ -2,41 +2,43 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ShoppingCart } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type LimitKind = 'messages' | 'voice' | 'both';
 
 const COPY: Record<LimitKind, { title: string; body: string }> = {
   messages: {
-    title: 'Nemate više poruka',
-    body: 'Kupite dodatne poruke ili pretplatu da nastavite razgovor.',
+    title: 'store.limitMessagesTitle',
+    body: 'store.limitMessagesBody',
   },
   voice: {
-    title: 'Nemate glasovnih minuta',
-    body: 'Kupite dodatne minute ili pretplatu da koristite glasovni razgovor.',
+    title: 'store.limitVoiceTitle',
+    body: 'store.limitVoiceBody',
   },
   both: {
-    title: 'Nemate kredita',
-    body: 'Kupite poruke, glasovne minute ili pretplatu da nastavite.',
+    title: 'store.limitBothTitle',
+    body: 'store.limitBothBody',
   },
 };
 
 export function CreditLimitNotice({ kind }: { kind: LimitKind }) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const router = useRouter();
   const copy = COPY[kind];
 
   return (
     <View style={[s.root, { backgroundColor: colors.orange + '14' }]}>
-      <Text style={[s.title, { color: colors.orange }]}>{copy.title}</Text>
-      <Text style={[s.body, { color: colors.muted }]}>{copy.body}</Text>
+      <Text style={[s.title, { color: colors.orange }]}>{t(copy.title)}</Text>
+      <Text style={[s.body, { color: colors.muted }]}>{t(copy.body)}</Text>
       <Pressable
         accessibilityRole="button"
         onPress={() => { void Haptics.selectionAsync(); router.push('/store'); }}
         style={({ pressed }) => [s.button, { backgroundColor: colors.orange, opacity: pressed ? 0.8 : 1 }]}
       >
         <ShoppingCart size={14} color="#fff" />
-        <Text style={s.buttonText}>Kupite kredite</Text>
+        <Text style={s.buttonText}>{t('store.buyCredits')}</Text>
       </Pressable>
     </View>
   );

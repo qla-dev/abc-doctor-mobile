@@ -31,8 +31,8 @@ export async function clearPurchaseSession() {
   if (!isWeb) await native().logout();
 }
 
-export async function getStorePrices() {
-  return isWeb ? web().storePrices() : native().storePrices();
+export async function getStorePrices(locale: string) {
+  return isWeb ? web().storePrices(locale) : native().storePrices();
 }
 
 export async function buyMessages(productId: string, email?: string) {

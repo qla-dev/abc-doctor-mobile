@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { useLanguage } from '@/context/LanguageContext';
+import { localeFor } from '@/lib/dateLabel';
 import { useTheme } from '@/theme/ThemeProvider';
 import { PurchaseScreen } from '@/components/common/PurchaseScreen';
 import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
@@ -10,6 +12,8 @@ import { buyMessages, MESSAGE_PRODUCTS, PurchaseCancelledError } from '@/lib/pur
 
 export default function MessagesScreen() {
   const { colors } = useTheme();
+  const { t, language } = useLanguage();
+  const locale = localeFor(language);
   const router = useRouter();
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
@@ -30,7 +34,7 @@ export default function MessagesScreen() {
       router.back();
     } catch (e) {
       if (e instanceof PurchaseCancelledError) return;
-      setError(e instanceof Error ? e.message : 'Kupovina nije uspjela.');
+      setError(t('store.failed'));
     } finally {
       setBuying(false);
     }
@@ -38,7 +42,7 @@ export default function MessagesScreen() {
 
   return (
     <PurchaseScreen
-      buyLabel={`Kupi ${product.messages} poruka · ${priceLabel(prices.data, selected, product.listPrice)}`}
+      buyLabel={t('store.buyAmount', { amount: t('store.messageCount', { count: product.messages }), price: priceLabel(prices.data, selected, product.listPrice, locale) })}
       buying={buying}
       error={error}
       onBuy={() => void handleBuy()}
@@ -47,13 +51,13 @@ export default function MessagesScreen() {
         <View style={[s.heroIcon, { backgroundColor: colors.blue + '18' }]}>
           <MessageCircle size={28} color={colors.blue} />
         </View>
-        <Text style={[s.heroTitle, { color: colors.text }]}>Dopuna poruka</Text>
+        <Text style={[s.heroTitle, { color: colors.text }]}>{t('store.topUpMessages')}</Text>
         <Text style={[s.heroDesc, { color: colors.muted }]}>
-          Svaka poruka je jedan odgovor MarkAI u tekstualnom razgovoru.
+          {t('store.textExplanation')}
         </Text>
         {state != null && (
           <Text style={[s.balance, { color: colors.secondaryText }]}>
-            Trenutno stanje: <Text style={{ fontWeight: '800', color: colors.blue }}>{state.messages}</Text> poruka
+            {t('store.balanceAmount', { amount: t('store.messageCount', { count: state.messages }) })}
           </Text>
         )}
       </View>
@@ -73,11 +77,11 @@ export default function MessagesScreen() {
               {active && <View style={[s.radioFill, { backgroundColor: colors.blue }]} />}
             </View>
             <View style={s.cardBody}>
-              <Text style={[s.cardTitle, { color: colors.text }]}>{p.messages} poruka</Text>
-              <Text style={[s.cardTag, { color: colors.muted }]}>jednokratno</Text>
+              <Text style={[s.cardTitle, { color: colors.text }]}>{t('store.messageCount', { count: p.messages })}</Text>
+              <Text style={[s.cardTag, { color: colors.muted }]}>{t('store.oneTime')}</Text>
             </View>
             <Text style={[s.cardPrice, { color: colors.text }]}>
-              {priceLabel(prices.data, p.productId, p.listPrice)}
+              {priceLabel(prices.data, p.productId, p.listPrice, locale)}
             </Text>
           </Pressable>
         );

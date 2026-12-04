@@ -1,12 +1,13 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CalendarCheck, ChartNoAxesCombined, ChevronRight, Flame, Layers, ListChecks, MessageCircle, Target } from 'lucide-react-native';
+import { CalendarCheck, ChartNoAxesCombined, ChevronLeft, ChevronRight, Flame, Layers, ListChecks, MessageCircle, Target } from 'lucide-react-native';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { HandbookFieldIcon } from '@/components/common/HandbookFieldIcon';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { useStreakSheet } from '@/components/common/StreakSheet';
+import { StackHeaderScrollView, StackScreenHeader } from '@/components/navigation/StackScreenHeader';
 import { useLanguage } from '@/context/LanguageContext';
 import { useDailyChallenge } from '@/hooks/useDailyChallenge';
 import { useHandbook, type HandbookField } from '@/hooks/useHandbook';
@@ -17,6 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { createGlobalStyles } from '@/theme/styles';
 
 export default function ProgressScreen() {
+  const router = useRouter();
   const { t, language } = useLanguage();
   const { colors } = useTheme();
   const g = createGlobalStyles(colors);
@@ -53,8 +55,17 @@ export default function ProgressScreen() {
   ];
 
   return (
-    <ScrollView style={g.screen} contentContainerStyle={g.headerScrollContent} contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}>
-      <Stack.Screen options={{ title: t('progress.title') }} />
+    <StackHeaderScrollView style={g.screen} contentContainerStyle={g.headerScrollContent} showsVerticalScrollIndicator={false}>
+      <StackScreenHeader
+        title={t('progress.title')}
+        left={{
+          identifier: 'progress-back',
+          sfSymbol: 'chevron.backward',
+          accessibilityLabel: t('common.back'),
+          icon: <ChevronLeft size={22} color={colors.blue} />,
+          onPress: () => { if (router.canGoBack()) router.back(); else router.replace('/'); },
+        }}
+      />
       <LinearGradient colors={['#172955', '#111A33']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <View style={styles.row}>
           <View style={styles.grow}>
@@ -146,7 +157,7 @@ export default function ProgressScreen() {
           })}
         </AppCard>
       )}
-    </ScrollView>
+    </StackHeaderScrollView>
   );
 }
 

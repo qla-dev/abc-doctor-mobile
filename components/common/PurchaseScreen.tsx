@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '@/components/common/AppButton';
 import { FooterCta } from '@/components/common/Sheets';
 import { purchasesAvailable } from '@/lib/purchases';
+import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/theme/ThemeProvider';
 import { createGlobalStyles } from '@/theme/styles';
 import { LegalLinks } from '@/components/common/LegalLinks';
@@ -17,6 +18,7 @@ type Props = PropsWithChildren<{
 
 export function PurchaseScreen({ children, buyLabel, buying, disabled, error, onBuy }: Props) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const g = createGlobalStyles(colors);
   const available = purchasesAvailable();
 
@@ -33,9 +35,9 @@ export function PurchaseScreen({ children, buyLabel, buying, disabled, error, on
       </ScrollView>
       <FooterCta>
         {error ? <Text accessibilityRole="alert" style={[styles.notice, { color: colors.red }]}>{error}</Text> : null}
-        {!available ? <Text style={[styles.notice, { color: colors.orange }]}>Kupovina nije dostupna u ovom okruženju.</Text> : null}
+        {!available ? <Text style={[styles.notice, { color: colors.orange }]}>{t('store.unavailable')}</Text> : null}
         <AppButton
-          label={buying ? 'Kupovina…' : buyLabel}
+          label={buying ? t('store.buying') : buyLabel}
           onPress={onBuy}
           disabled={disabled || !available}
           loading={buying}

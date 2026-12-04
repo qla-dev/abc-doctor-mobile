@@ -1,5 +1,4 @@
 import { CalendarDays } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useStreakSheet } from '@/components/common/StreakSheet';
 import type { TabHeaderAction } from '@/components/common/TabHeader';
 import { useLanguage } from '@/context/LanguageContext';
@@ -16,10 +15,6 @@ export function useStreakControl(): { native: HeaderIconItem; fallback: TabHeade
       ...action,
       identifier: 'streak',
       sfSymbol: 'calendar',
-      onPress: () => {
-        void Haptics.selectionAsync();
-        openStreak();
-      },
     },
     fallback: { ...action, icon: <CalendarDays size={21} color={colors.blue} /> },
   };

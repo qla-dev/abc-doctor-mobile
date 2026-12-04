@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
@@ -15,6 +14,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { LanguageProvider, useLanguage } from '@/context/LanguageContext';
 import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
+import { plainStackHeaderWhenGlassOff } from '@/components/navigation/PlainStackHeader';
 import { PracticeLogin } from '@/components/mark/PracticeLogin';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthScreen } from '@/components/auth/AuthScreen';
@@ -23,14 +23,18 @@ import { StreakSheetProvider } from '@/components/common/StreakSheet';
 import { configurePurchases, purchasesAvailable, identifyUser } from '@/lib/purchases';
 import { useOTAUpdate } from '@/hooks/useOTAUpdate';
 import { useLearningXpSync } from '@/hooks/useDailyChallenge';
+import { useStudyReminderNavigation } from '@/hooks/useStudyReminderNavigation';
+import { useStudyReminderSchedule } from '@/hooks/useStudyReminderSchedule';
 import '@/i18n';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
+import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: 2 } },
 });
 
 function RootStack() {
+  useStudyReminderNavigation();
   const { ready, authenticated } = useAuth();
   const { colors, resolvedMode } = useTheme();
   const { t } = useLanguage();
@@ -77,8 +81,17 @@ function RootStack() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={({ navigation }) => ({
+          header: plainStackHeaderWhenGlassOff(glassActive),
           // Chevron only: the route group name is an implementation detail.
           headerBackButtonDisplayMode: 'minimal',
+          headerBackVisible: glassActive ? false : undefined,
+          unstable_headerLeftItems: glassActive ? ({ canGoBack }) => canGoBack ? [createNativeHeaderIconButtonItem({
+            sfSymbol: 'chevron.backward',
+            accessibilityLabel: t('common.back'),
+            identifier: 'stack-back',
+            tintColor: colors.blue,
+            onPress: () => navigation.goBack(),
+          })] : [] : undefined,
           headerLeft: glassActive ? undefined : ({ canGoBack }) => canGoBack ? (
             <HeaderCircleButton accessibilityLabel={t('common.back')} onPress={() => navigation.goBack()}>
               <ChevronLeft size={22} color={colors.blue} />
@@ -99,17 +112,6 @@ function RootStack() {
           // Browser ScrollViews do not apply native automatic header insets.
           headerTransparent: glassActive,
           headerStyle: { backgroundColor: glassActive ? 'transparent' : colors.background },
-        })}
-        /**
-         * A closing transition covers both back buttons and swipe-to-dismiss gestures.
-         */
-        screenListeners={({ navigation }) => ({
-          transitionStart: event => {
-            if (!event.data.closing || !event.target) return;
-            const { routes } = navigation.getState();
-            const index = routes.findIndex((route: { key: string }) => route.key === event.target);
-            if (index === -1 || (routes.length > 1 && index === routes.length - 1)) void Haptics.selectionAsync();
-          },
         })}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -137,6 +139,7 @@ function AuthGate() {
   const { authenticated, ready, user } = useAuth();
   useOTAUpdate();
   useLearningXpSync(authenticated ? user?.id : undefined);
+  useStudyReminderSchedule(ready, authenticated ? user?.id : undefined);
 
   useEffect(() => {
     if (purchasesAvailable()) configurePurchases();

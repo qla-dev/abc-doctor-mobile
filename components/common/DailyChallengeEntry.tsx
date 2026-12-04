@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { CalendarCheck, ChevronRight, Flame } from 'lucide-react-native';
 import { useDailyChallenge } from '@/hooks/useDailyChallenge';
 import { useLanguage } from '@/context/LanguageContext';
+import { catalogText } from '@/i18n/catalogText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppCard } from './AppCard';
 
@@ -32,7 +33,9 @@ export function DailyChallengeEntry() {
           </View>
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{t('challenge.title')}</Text>
-            <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>{challenge?.title ?? t(daily.isError ? 'common.retry' : daily.isPending ? 'challenge.loading' : 'challenge.unavailable')}</Text>
+            <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 13 }}>
+              {challenge ? catalogText(t, 'catalogTitles', challenge.topic_id, challenge.title) : t(daily.isError ? 'common.retry' : daily.isPending ? 'challenge.loading' : 'challenge.unavailable')}
+            </Text>
           </View>
           {daily.isPending ? <ActivityIndicator color={colors.orange} /> : progress ? (
             <View

@@ -1,33 +1,36 @@
 import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChartNoAxesCombined, ChevronRight, Crown, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ChartNoAxesCombined, ChevronRight, Crown, Layers, Mail, MessageCircle, Mic, Moon, Plus, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { List } from '@/components/common/List';
-import { OptionRow, SettingsRow } from '@/components/common/Rows';
+import { OptionRow, SettingsRow, SettingsSwitch } from '@/components/common/Rows';
 import { SectionHeader } from '@/components/common/SectionHeader';
-import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
+import { StackHeaderScrollView, StackScreenHeader } from '@/components/navigation/StackScreenHeader';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { LearningProgress } from '@/components/common/LearningProgress';
+import { StudyReminderSettings } from '@/components/common/StudyReminderSettings';
 import { resetAll } from '@/services/storage';
 import { Auth, type AccountInfo, type SignInMethod } from '@/services/auth';
 import { SignInMethodRow } from '@/components/auth/SignInMethodRow';
 import { AccountPrivacy } from '@/components/auth/AccountPrivacy';
 import type { ThemeMode } from '@/theme/colors';
-import { usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchases';
+import { MESSAGE_PRODUCTS, SUBSCRIPTION_PRODUCTS, VOICE_PRODUCTS } from '@/lib/purchases';
+import { localeFor } from '@/lib/dateLabel';
+import { activeSubscriptionTier, priceLabel, useStorePrices, usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchases';
 import { apiRequest } from '@/lib/api';
 import { useAppPreferencesStore } from '@/stores/appPreferencesStore';
 import { canUseLiquidGlass } from '@/lib/liquidGlass';
-import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
-import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
+import { playClickSound } from '@/lib/sound';
 
 function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string; onSaved: (name: string) => void; onCancel: () => void }) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
   const [name, setName] = useState(currentName);
   const [saving, setSaving] = useState(false);
   const trimmed = name.trim();
@@ -39,8 +42,8 @@ function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string
     try {
       await Auth.updateProfile({ name: trimmed });
       onSaved(trimmed);
-    } catch (e: any) {
-      Alert.alert('Greška', e?.message ?? 'Pokušajte ponovo.');
+    } catch {
+      Alert.alert(t('common.error'), t('settings.updateNameFailed'));
     } finally {
       setSaving(false);
     }
@@ -48,11 +51,11 @@ function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string
 
   return (
     <View style={{ padding: 16, gap: 12 }}>
-      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>Ime</Text>
+      <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700' }}>{t('settings.name')}</Text>
       <TextInput
         value={name}
         onChangeText={setName}
-        placeholder="Unesite ime"
+        placeholder={t('settings.enterName')}
         placeholderTextColor={colors.muted}
         autoFocus
         returnKeyType="done"
@@ -64,11 +67,11 @@ function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string
       />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <AppButton label="Odustani" tone="secondary" onPress={onCancel} full />
+          <AppButton label={t('common.cancel')} tone="secondary" onPress={onCancel} full />
         </View>
         <View style={{ flex: 1 }}>
           <AppButton
-            label={saving ? 'Sprema se…' : 'Spremi'}
+            label={t(saving ? 'settings.saving' : 'common.save')}
             onPress={() => void save()}
             disabled={!valid || saving}
             full
@@ -81,22 +84,23 @@ function EditNameSheet({ currentName, onSaved, onCancel }: { currentName: string
 
 export default function SettingsScreen() {
   const { streakDay, streakSelection } = useLocalSearchParams<{ streakDay?: string; streakSelection?: string }>();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const { colors, mode, setMode } = useTheme();
   const { t, language, setLanguage, languages } = useLanguage();
   const router = useRouter();
-  const nativeHeader = useNativeIOSHeadersActive();
-  const progressTitle = t('progress.title');
-  const closeLabel = t('common.close');
   const closeProfile = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
   const openProgress = () => {
-    void Haptics.selectionAsync();
     router.navigate('/progress');
   };
   const { data: purchaseState } = usePurchaseState();
+  const activeTier = activeSubscriptionTier(purchaseState);
+  const prices = useStorePrices();
+  const locale = localeFor(language);
+  const number = new Intl.NumberFormat(locale);
+  const startingPrice = (product: { productId: string; listPrice: number }) => priceLabel(prices.data, product.productId, product.listPrice, locale);
   const invalidatePurchases = useInvalidatePurchaseState();
   const glassEnabled = useAppPreferencesStore(s => s.liquidGlassTabBarEnabled);
   const setGlassEnabled = useAppPreferencesStore(s => s.setLiquidGlassTabBarEnabled);
@@ -122,11 +126,6 @@ export default function SettingsScreen() {
     { value: 'dark', label: t('settings.dark'), icon: Moon },
   ];
 
-  const styles = StyleSheet.create({
-    glassRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    glassControl: { alignSelf: 'stretch', justifyContent: 'center', minHeight: 44 },
-  });
-
   const confirmReset = () => {
     Alert.alert(
       t('settings.reset'),
@@ -143,44 +142,51 @@ export default function SettingsScreen() {
   };
 
   const methods: SignInMethod[] = account?.sign_in_methods ?? [];
+  const shopChevron = <ChevronRight size={16} color={colors.muted} />;
+  const openStore = (route: '/store/messages' | '/store/voice' | '/store/subscription') => {
+    void playClickSound();
+    router.push(route);
+  };
+  const recharge = async () => {
+    if (recharging) return;
+    void playClickSound();
+    setRecharging(true);
+    try {
+      await apiRequest('/purchases/recharge', { method: 'POST' });
+      invalidatePurchases();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      Alert.alert(t('common.error'), t('store.rechargeFailed'));
+    } finally {
+      setRecharging(false);
+    }
+  };
 
   return (
-    <ScrollView
+    <StackHeaderScrollView
       key={streakSelection}
-      contentInsetAdjustmentBehavior="automatic"
       style={g.screen} contentContainerStyle={g.scrollContent} showsVerticalScrollIndicator={false}>
-      <Stack.Screen options={{
-        title: t('common.profile'),
-        headerBackVisible: false,
-        unstable_headerLeftItems: nativeHeader ? () => [createNativeHeaderIconButtonItem({
+      <StackScreenHeader
+        title={t('common.profile')}
+        left={{
           sfSymbol: 'xmark',
-          accessibilityLabel: closeLabel,
+          accessibilityLabel: t('common.close'),
           identifier: 'profile-close',
-          tintColor: colors.blue,
+          icon: <X size={22} color={colors.blue} />,
           onPress: closeProfile,
-        })] : undefined,
-        headerLeft: nativeHeader ? undefined : () => (
-          <HeaderCircleButton accessibilityLabel={closeLabel} onPress={closeProfile}>
-            <X size={22} color={colors.blue} />
-          </HeaderCircleButton>
-        ),
-        unstable_headerRightItems: nativeHeader ? () => [createNativeHeaderIconButtonItem({
+        }}
+        right={{
           sfSymbol: 'chart.line.uptrend.xyaxis',
-          accessibilityLabel: progressTitle,
+          accessibilityLabel: t('progress.title'),
           identifier: 'progress',
-          tintColor: colors.blue,
+          icon: <ChartNoAxesCombined size={22} color={colors.blue} />,
           onPress: openProgress,
-        })] : undefined,
-        headerRight: nativeHeader ? undefined : () => (
-          <HeaderCircleButton accessibilityLabel={progressTitle} onPress={openProgress}>
-            <ChartNoAxesCombined size={22} color={colors.blue} />
-          </HeaderCircleButton>
-        ),
-      }} />
+        }}
+      />
       <LearningProgress key={studyRevision} streakDay={streakDay} />
 
       {/* ── Korisničko ime ─────────────────────────────────── */}
-      <SectionHeader title="Korisničko ime" />
+      <SectionHeader title={t('settings.accountName')} />
       {editingName && account ? (
         <AppCard>
           <EditNameSheet
@@ -196,18 +202,18 @@ export default function SettingsScreen() {
       ) : (
         <List>
           <SettingsRow
-            label="Ime"
-            description={account?.name || user?.name || 'Nije postavljeno'}
+            label={t('settings.name')}
+            description={account?.name || user?.name || t('settings.unset')}
             leading={<UserRound size={18} color={colors.muted} />}
             badge={{ label: t('settings.edit') }}
             onPress={() => setEditingName(true)}
           />
-          <SettingsRow label="Email" description={account?.email || user?.email || 'Nije postavljeno'} leading={<Mail size={18} color={colors.muted} />} last />
+          <SettingsRow label={t('settings.email')} description={account?.email || user?.email || t('settings.unset')} leading={<Mail size={18} color={colors.muted} />} last />
         </List>
       )}
 
       {/* ── Načini prijave ─────────────────────────────────── */}
-      <SectionHeader title="Načini prijave" />
+      <SectionHeader title={t('settings.signInMethods')} />
       <List>
         {Platform.OS === 'ios' && (
           <SignInMethodRow provider="apple" methods={methods} onUpdated={() => void loadAccount()} />
@@ -215,110 +221,89 @@ export default function SettingsScreen() {
         <SignInMethodRow provider="google" methods={methods} onUpdated={() => void loadAccount()} last />
       </List>
 
-      {/* ── Kupovina ────────────────────────────────────── */}
-      <SectionHeader title="Kupovina" />
+      <SectionHeader title="MARK AI" />
       {purchaseState && (
         <AppCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-evenly' }}>
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.blue }}>{purchaseState.messages}</Text>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>poruka</Text>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.blue }}>{number.format(purchaseState.messages)}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>{t('store.messages')}</Text>
             </View>
             <View style={{ width: StyleSheet.hairlineWidth, height: 30, backgroundColor: colors.separator }} />
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.green }}>{purchaseState.voice_minutes}</Text>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>minuta</Text>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.green }}>{number.format(purchaseState.voice_minutes)}</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>{t('store.minutes')}</Text>
             </View>
             <View style={{ width: StyleSheet.hairlineWidth, height: 30, backgroundColor: colors.separator }} />
             <View style={{ alignItems: 'center', gap: 2 }}>
-              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.orange }}>
-                {purchaseState.subscription_tier === 'pro' ? 'Pro' : purchaseState.subscription_tier === 'basic' ? 'Basic' : '—'}
+              <Text
+                accessibilityRole={activeTier ? undefined : 'button'}
+                onPress={activeTier ? undefined : () => router.push('/store/subscription')}
+                style={{ fontSize: activeTier ? 22 : 16, fontWeight: '800', color: colors.orange }}
+              >
+                {activeTier === 'pro' ? 'Pro' : activeTier === 'basic' ? 'Basic' : t('settings.activatePlan')}
               </Text>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>plan</Text>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.muted }}>{t('store.plan')}</Text>
             </View>
           </View>
         </AppCard>
       )}
-      <AppCard onPress={async () => {
-        if (recharging) return;
-        setRecharging(true);
-        try {
-          await apiRequest('/purchases/recharge', { method: 'POST' });
-          invalidatePurchases();
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (e) {
-          Alert.alert('Greška', e instanceof Error ? e.message : 'Recharge failed.');
-        } finally {
-          setRecharging(false);
-        }
-      }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.red + '18', alignItems: 'center', justifyContent: 'center' }}>
-            {recharging ? <ActivityIndicator size="small" color={colors.red} /> : <Text style={{ fontSize: 18 }}>+</Text>}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.red, fontSize: 15, fontWeight: '700' }}>Quick Admin Recharge</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>+100 poruka, +100 minuta</Text>
-          </View>
-        </View>
-      </AppCard>
-      <AppCard onPress={() => router.push('/store/messages')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
-            <MessageCircle size={18} color={colors.blue} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Poruke</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>od $2.99</Text>
-          </View>
-          <ChevronRight size={16} color={colors.muted} />
-        </View>
-      </AppCard>
-      <AppCard onPress={() => router.push('/store/voice')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.green + '18', alignItems: 'center', justifyContent: 'center' }}>
-            <Mic size={18} color={colors.green} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Glasovne minute</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>od $5.99</Text>
-          </View>
-          <ChevronRight size={16} color={colors.muted} />
-        </View>
-      </AppCard>
-      <AppCard onPress={() => router.push('/store/subscription')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.orange + '18', alignItems: 'center', justifyContent: 'center' }}>
-            <Crown size={18} color={colors.orange} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Pretplata</Text>
-            <Text style={{ color: colors.muted, fontSize: 12 }}>od $9.99/mj</Text>
-          </View>
-          <ChevronRight size={16} color={colors.muted} />
-        </View>
-      </AppCard>
+      <List>
+        <SettingsRow
+          label={t('store.recharge')}
+          labelColor={colors.red}
+          description={t('store.rechargeAmount', { messages: t('store.messageCount', { count: 100 }), minutes: t('store.minuteCount', { count: 100 }) })}
+          leading={recharging ? <ActivityIndicator size="small" color={colors.red} /> : <Plus size={18} color={colors.red} />}
+          tileStyle={{ backgroundColor: colors.red + '18' }}
+          onPress={() => void recharge()}
+          disabled={recharging}
+        />
+        <SettingsRow
+          label={t('store.messages')}
+          description={t('store.fromPrice', { price: startingPrice(MESSAGE_PRODUCTS[0]) })}
+          leading={<MessageCircle size={18} color={colors.blue} />}
+          tileStyle={{ backgroundColor: colors.blue + '18' }}
+          trailing={shopChevron}
+          onPress={() => openStore('/store/messages')}
+        />
+        <SettingsRow
+          label={t('store.voiceMinutes')}
+          description={t('store.fromPrice', { price: startingPrice(VOICE_PRODUCTS[0]) })}
+          leading={<Mic size={18} color={colors.green} />}
+          tileStyle={{ backgroundColor: colors.green + '18' }}
+          trailing={shopChevron}
+          onPress={() => openStore('/store/voice')}
+        />
+        <SettingsRow
+          label={t('store.subscription')}
+          description={t('store.fromPrice', { price: t('store.perMonth', { price: startingPrice(SUBSCRIPTION_PRODUCTS[0]) }) })}
+          leading={<Crown size={18} color={colors.orange} />}
+          tileStyle={{ backgroundColor: colors.orange + '18' }}
+          trailing={shopChevron}
+          onPress={() => openStore('/store/subscription')}
+          last
+        />
+      </List>
+
+      <SectionHeader title={t('settings.appearance')} />
+      <List>
+        <SettingsRow
+          label={t('settings.liquidGlass')}
+          description={t(glassAvailable ? 'settings.liquidGlassDescription' : 'settings.liquidGlassUnavailable')}
+          leading={<Layers size={18} color={colors.blue} />}
+          tileStyle={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.blue + '18' }}
+          trailing={<SettingsSwitch
+            accessibilityLabel={t('settings.liquidGlass')}
+            value={glassAvailable && glassEnabled}
+            disabled={!glassAvailable}
+            onValueChange={enabled => { void Haptics.selectionAsync(); setGlassEnabled(enabled); }}
+          />}
+          last
+        />
+      </List>
+      <StudyReminderSettings />
 
       <SectionHeader title={t('common.theme')} />
-      <AppCard>
-        <View style={styles.glassRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600' }}>{t('settings.liquidGlass')}</Text>
-            <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>
-              {t(glassAvailable ? 'settings.liquidGlassDescription' : 'settings.liquidGlassUnavailable')}
-            </Text>
-          </View>
-          <View style={styles.glassControl}>
-            <Switch
-              accessibilityLabel={t('settings.liquidGlass')}
-              value={glassAvailable && glassEnabled}
-              disabled={!glassAvailable}
-              trackColor={{ true: colors.blue, false: colors.input }}
-              onValueChange={enabled => { void Haptics.selectionAsync(); setGlassEnabled(enabled); }}
-            />
-          </View>
-        </View>
-      </AppCard>
       <List>
         {themeOptions.map((option, index) => {
           const Icon = option.icon;
@@ -349,12 +334,7 @@ export default function SettingsScreen() {
         ))}
       </List>
 
-      <SectionHeader title={t('settings.data')} />
-      <AppButton label={t('settings.reset')} tone="danger" onPress={confirmReset} full />
-      <AccountPrivacy />
-
-      <SectionHeader title="" />
-      <AppButton label="Odjavi se" onPress={() => void signOut().catch(e => Alert.alert('Greška', e.message))} full />
-    </ScrollView>
+      <AccountPrivacy onReset={confirmReset} />
+    </StackHeaderScrollView>
   );
 }

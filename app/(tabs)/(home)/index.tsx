@@ -14,6 +14,7 @@ import { createGlobalStyles } from '@/theme/styles';
 import { AppCard } from '@/components/common/AppCard';
 import { AppButton } from '@/components/common/AppButton';
 import { Badge } from '@/components/common/Badge';
+import { ReadingDifficulty } from '@/components/common/ReadingDifficulty';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { ProgressRing } from '@/components/common/ProgressRing';
 import { useHandbook } from '@/hooks/useHandbook';
@@ -157,7 +158,7 @@ export default function HomeScreen() {
 
           <SectionHeader title={t('home.quickActions')} />
           <View style={styles.quickRow}>
-            <AppCard style={styles.quick} onPress={() => router.push('/flashcards')}>
+            <AppCard style={styles.quick} onPress={() => router.push({ pathname: '/study-replay', params: { latest: '1' } })}>
               <Layers size={21} color={colors.blue} />
               <Text style={styles.quickLabel}>{t('flashcards.title')}</Text>
             </AppCard>
@@ -180,7 +181,7 @@ export default function HomeScreen() {
                   <Text numberOfLines={1} ellipsizeMode="tail" style={styles.topicTitle}>{topic.title}</Text>
                   <Text style={styles.topicSub}>{t('handbook.readTime', { minutes: topic.readTimeMinutes })}</Text>
                 </View>
-                <Badge label={'★'.repeat(topic.highYieldRating)} tone="orange" />
+                <ReadingDifficulty rating={topic.highYieldRating} />
               </View>
             </AppCard>
           ))}

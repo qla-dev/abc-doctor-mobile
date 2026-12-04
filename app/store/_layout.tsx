@@ -1,6 +1,7 @@
 import { Stack, router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
+import { plainStackHeaderWhenGlassOff } from '@/components/navigation/PlainStackHeader';
 import { useLanguage } from '@/context/LanguageContext';
 import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
@@ -20,7 +21,8 @@ export default function StoreLayout() {
   return (
     <Stack
       screenOptions={{
-        title: 'MarkAI kredit',
+        header: plainStackHeaderWhenGlassOff(glass),
+        title: t('store.title'),
         headerShadowVisible: false,
         headerBackVisible: false,
         headerTintColor: colors.blue,

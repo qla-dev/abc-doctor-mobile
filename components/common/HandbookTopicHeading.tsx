@@ -3,7 +3,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { Topic } from '@/types';
 import { Badge } from './Badge';
-import { HighYieldStars } from './Rows';
+import { ReadingDifficulty } from './ReadingDifficulty';
 
 export function HandbookTopicHeading({ topic }: { topic: Topic }) {
   const { colors } = useTheme();
@@ -16,7 +16,7 @@ export function HandbookTopicHeading({ topic }: { topic: Topic }) {
       <View style={styles.metadata}>
         <Badge label={topic.category} tone="indigo" />
         <Badge label={t('handbook.readTime', { minutes: topic.readTimeMinutes })} tone="muted" />
-        <HighYieldStars rating={topic.highYieldRating} />
+        <ReadingDifficulty rating={topic.highYieldRating} />
       </View>
     </View>
   );
@@ -26,5 +26,5 @@ const styles = StyleSheet.create({
   heading: { gap: 14 },
   title: { fontSize: 25, fontWeight: '800', letterSpacing: -0.6, marginTop: 8 },
   subtitle: { fontSize: 14, lineHeight: 20, marginTop: 4, marginBottom: 6 },
-  metadata: { flexDirection: 'row', gap: 7, flexWrap: 'wrap', marginTop: 6 },
+  metadata: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginTop: 6 },
 });

@@ -3,7 +3,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 type Tone = 'blue' | 'green' | 'orange' | 'red' | 'muted' | 'indigo';
 
-export function Badge({ label, tone = 'blue' }: { label: string; tone?: Tone }) {
+export function Badge({ label, tone = 'blue', singleLine = false }: { label: string; tone?: Tone; singleLine?: boolean }) {
   const { colors, resolvedMode } = useTheme();
   const base: Record<Tone, string> = {
     blue: colors.blue, green: colors.green, orange: colors.orange,
@@ -18,5 +18,5 @@ export function Badge({ label, tone = 'blue' }: { label: string; tone?: Tone }) 
     },
     text: { color: tint, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
   });
-  return <View style={styles.pill}><Text style={styles.text}>{label}</Text></View>;
+  return <View style={[styles.pill, singleLine && { maxWidth: '100%' }]}><Text style={styles.text} numberOfLines={singleLine ? 1 : undefined} maxFontSizeMultiplier={singleLine ? 1.2 : undefined}>{label}</Text></View>;
 }

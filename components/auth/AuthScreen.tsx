@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { ActivityIndicator, Alert, Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Google from 'expo-auth-session/providers/google';
@@ -70,9 +71,7 @@ export function AuthScreen() {
   });
   const primaryProvider = Platform.OS === 'ios' ? 'apple' : 'google';
   const secondaryProvider = primaryProvider === 'apple' ? 'google' : 'apple';
-  const providerLabel = (provider: 'apple' | 'google') => provider === 'apple'
-    ? 'Nastavi s Apple računom'
-    : 'Nastavi s Google računom';
+  const providerLabel = (provider: 'apple' | 'google') => t('auth.continueProvider', { provider: provider === 'apple' ? 'Apple' : 'Google' });
   const providerIcon = (provider: 'apple' | 'google', color: string) => provider === 'apple'
     ? <AppleIcon color={color} />
     : <GoogleIcon color={color} />;
@@ -93,7 +92,7 @@ export function AuthScreen() {
   const showAuthError = (error: unknown) => {
     setPromptingProvider(null);
     setSigningInProvider(null);
-    Alert.alert('Prijava nije uspjela', error instanceof Error ? error.message : 'Pokušajte ponovo.');
+    Alert.alert(t('auth.failed'), error instanceof Error ? error.message : t('auth.retry'));
   };
 
   const showAuthCancelled = () => {
@@ -123,7 +122,7 @@ export function AuthScreen() {
             ? googleConfig.androidClientId
             : googleConfig.webClientId;
         if (!platformClientId) {
-          throw new Error(`Google prijava nije konfigurisana za ${Platform.OS}.`);
+          throw new Error(t('auth.providerNotConfigured', { provider: 'Google' }));
         }
         const result = await promptGoogleSignIn();
         setPromptingProvider(null);
@@ -136,7 +135,7 @@ export function AuthScreen() {
       }
 
       if (Platform.OS !== 'ios' || !(await AppleAuthentication.isAvailableAsync())) {
-        throw new Error('Apple prijava je dostupna samo na podržanim Apple uređajima.');
+        throw new Error(t('auth.providerNotConfigured', { provider: 'Apple' }));
       }
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -144,7 +143,7 @@ export function AuthScreen() {
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ],
       });
-      if (!credential.identityToken) throw new Error('Apple nije vratio identifikacijski token.');
+      if (!credential.identityToken) throw new Error(t('auth.providerTokenMissing', { provider: 'Apple' }));
       setPromptingProvider(null);
       setSigningInProvider('apple');
       const fullName = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(' ');
@@ -165,9 +164,9 @@ export function AuthScreen() {
       setSigningInEmail(true);
       const result = await Auth.login(trimmedEmail, password);
       await finishSignIn(result);
-    } catch (error) {
+    } catch {
       setSigningInEmail(false);
-      Alert.alert('Prijava nije uspjela', error instanceof Error ? error.message : 'Provjerite email i lozinku.');
+      Alert.alert(t('auth.failed'), t('auth.checkCredentials'));
     }
   };
 
@@ -180,7 +179,7 @@ export function AuthScreen() {
     }
     const idToken = googleResponse.params?.id_token || googleResponse.authentication?.idToken;
     if (!idToken) {
-      showAuthError(new Error('Google nije vratio identifikacijski token.'));
+      showAuthError(new Error(t('auth.providerTokenMissing', { provider: 'Google' })));
       return;
     }
     if (processedGoogleToken.current === idToken) return;
@@ -211,7 +210,7 @@ export function AuthScreen() {
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.55 : 1, paddingVertical: 4 })}
             >
               <ArrowLeft size={18} color="#8C93A3" />
-              <Text style={{ color: '#8C93A3', fontSize: 13, fontWeight: '600' }}>Nazad</Text>
+              <Text style={{ color: '#8C93A3', fontSize: 13, fontWeight: '600' }}>{t('common.back')}</Text>
             </Pressable>
           </View>
 
@@ -219,7 +218,7 @@ export function AuthScreen() {
             <Image source={require('../../assets/icon.png')} style={a.logo} />
             <View style={{ alignItems: 'center', gap: 3 }}>
               <Text style={a.brand}>ABC Doctors</Text>
-              <Text style={a.subtitle}>AI asistent za medicinsko učenje</Text>
+              <Text style={a.subtitle}>{t('auth.tagline')}</Text>
               <Text style={a.suiteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
                 <Text style={a.cognipulseText}>Cognipulse.ai</Text>
                 <Text> · </Text>
@@ -236,12 +235,12 @@ export function AuthScreen() {
             paddingBottom: 13,
           }]}>
             <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', textAlign: 'center' }}>
-              Prijava emailom
+              {t('auth.emailSignIn')}
             </Text>
             <TextInput
               value={email}
               onChangeText={setEmail}
-              placeholder="Email adresa"
+              placeholder={t('auth.emailAddress')}
               placeholderTextColor={colors.muted}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -256,7 +255,7 @@ export function AuthScreen() {
               ref={passwordRef}
               value={password}
               onChangeText={setPassword}
-              placeholder="Lozinka"
+              placeholder={t('auth.password')}
               placeholderTextColor={colors.muted}
               secureTextEntry
               autoComplete="password"
@@ -267,7 +266,7 @@ export function AuthScreen() {
             />
             <AppButton
               tone="dark"
-              label={signingInEmail ? 'Prijavljujem se…' : 'Prijavi se'}
+              label={t(signingInEmail ? 'auth.signingIn' : 'auth.signIn')}
               icon={signingInEmail ? <ActivityIndicator size="small" color={resolvedMode === 'dark' ? '#000000' : '#FFFFFF'} /> : <Mail size={18} color={resolvedMode === 'dark' ? '#000000' : '#FFFFFF'} />}
               disabled={signingInEmail || !email.trim() || !password}
               onPress={() => void handleEmailLogin()}
@@ -296,7 +295,7 @@ export function AuthScreen() {
           <Image source={require('../../assets/icon.png')} style={a.logo} />
           <View style={{ alignItems: 'center', gap: 3 }}>
             <Text style={a.brand}>ABC Doctors</Text>
-            <Text style={a.subtitle}>AI asistent za medicinsko učenje</Text>
+            <Text style={a.subtitle}>{t('auth.tagline')}</Text>
             <Text style={a.suiteText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
               <Text style={a.cognipulseText}>Cognipulse.ai</Text>
               <Text> · </Text>
@@ -307,17 +306,16 @@ export function AuthScreen() {
         </View>
         <View style={a.loginFooter}>
           <Text style={a.freeText}>
-            Registracijom dobijate besplatne poruke i glasovne minute.
+            {t('auth.starterCredits')}
           </Text>
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="Otvori politiku privatnosti"
+            accessibilityLabel={t('auth.privacyLink')}
             onPress={openPrivacy}
             style={({ pressed }) => [a.consentRow, pressed && { opacity: .55 }]}
           >
             <Text style={a.consentText}>
-              Nastavkom pristajete na{' '}
-              <Text style={[a.consentLink, { color: colors.blue }]}>Politiku privatnosti</Text>.
+              <Trans i18nKey="auth.consent" components={{ policy: <Text style={[a.consentLink, { color: colors.blue }]} /> }} />
             </Text>
           </Pressable>
           <View style={[a.sheet, {
@@ -328,7 +326,7 @@ export function AuthScreen() {
           }]}>
             <AppButton
               tone="dark"
-              label={signingInProvider === primaryProvider ? 'Prijavljujem se…' : providerLabel(primaryProvider)}
+              label={signingInProvider === primaryProvider ? t('auth.signingIn') : providerLabel(primaryProvider)}
               icon={signingInProvider === primaryProvider
                 ? <ActivityIndicator size="small" color={resolvedMode === 'dark' ? '#000000' : '#FFFFFF'} />
                 : providerIcon(primaryProvider, resolvedMode === 'dark' ? '#000000' : '#FFFFFF')}
@@ -337,7 +335,7 @@ export function AuthScreen() {
             />
             {Platform.OS === 'ios' && <AppButton
               tone="secondary"
-              label={signingInProvider === secondaryProvider ? 'Prijavljujem se…' : providerLabel(secondaryProvider)}
+              label={signingInProvider === secondaryProvider ? t('auth.signingIn') : providerLabel(secondaryProvider)}
               icon={signingInProvider === secondaryProvider
                 ? <ActivityIndicator size="small" color={colors.text} />
                 : providerIcon(secondaryProvider, colors.text)}
@@ -346,12 +344,12 @@ export function AuthScreen() {
             />}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 2 }}>
               <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
-              <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>ili</Text>
+              <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>{t('auth.or')}</Text>
               <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
             </View>
             <AppButton
               tone="ghost"
-              label="Prijava emailom"
+              label={t('auth.emailSignIn')}
               icon={<Mail size={18} color={colors.blue} />}
               onPress={() => { void Haptics.selectionAsync(); setShowEmailLogin(true); }}
             />

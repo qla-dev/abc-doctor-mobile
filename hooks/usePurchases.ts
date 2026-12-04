@@ -1,10 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLanguage } from '@/context/LanguageContext';
+import { localeFor } from '@/lib/dateLabel';
 import { getStorePrices, fetchPurchaseState, type StorePrices, type PurchaseState } from '@/lib/purchases';
 
 export function useStorePrices() {
+  const { language } = useLanguage();
+  const locale = localeFor(language);
   return useQuery<StorePrices>({
-    queryKey: ['storePrices'],
-    queryFn: getStorePrices,
+    queryKey: ['storePrices', locale],
+    queryFn: () => getStorePrices(locale),
     staleTime: 15 * 60_000,
     retry: 1,
   });
@@ -18,12 +22,17 @@ export function usePurchaseState() {
   });
 }
 
+export function activeSubscriptionTier(state: PurchaseState | undefined) {
+  if (state?.subscription_expires_at && Date.parse(state.subscription_expires_at) <= Date.now()) return null;
+  return state?.subscription_tier ?? null;
+}
+
 export function useInvalidatePurchaseState() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: ['purchaseState'] });
 }
 
-export function priceLabel(prices: StorePrices | undefined, productId: string, listPrice: number): string {
+export function priceLabel(prices: StorePrices | undefined, productId: string, listPrice: number, locale: string): string {
   if (prices?.[productId]) return prices[productId];
-  return `$${listPrice.toFixed(2)}`;
+  return new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(listPrice);
 }

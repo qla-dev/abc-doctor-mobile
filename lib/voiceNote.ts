@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import i18n from '@/i18n';
 import { Mark } from '@/services/mark';
 
 type VoiceNoteState = 'idle' | 'starting' | 'recording' | 'sending';
@@ -27,7 +28,7 @@ async function readRecording(uri: string) {
   const blob = await (await fetch(uri)).blob();
   const subtype = (blob.type.split(';')[0] ?? '').split('/')[1];
   const format = WEB_FORMATS[subtype];
-  if (!format) throw new Error('This browser recorded audio in an unsupported format.');
+  if (!format) throw new Error(i18n.t('voice.unsupportedRecording'));
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -88,12 +89,12 @@ export function useVoiceNote({ onText, onError }: {
     try {
       uri = await stop(recording);
       if (recording.cancelled) return;
-      if (!uri) throw new Error('No audio was recorded.');
+      if (!uri) throw new Error(i18n.t('voice.noRecording'));
       const { audio, format } = await readRecording(uri);
       if (recording.cancelled) return;
       const { text } = await Mark.transcribe(audio, format);
       if (recording.cancelled) return;
-      if (!text.trim()) throw new Error('No speech was detected.');
+      if (!text.trim()) throw new Error(i18n.t('voice.noSpeech'));
       callbacks.current.onText(text.trim(), send);
     } catch (e) {
       if (!recording.cancelled) callbacks.current.onError((e as Error).message);
@@ -128,7 +129,7 @@ export function useVoiceNote({ onText, onError }: {
     try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (recording.cancelled) return;
-      if (!granted) throw new Error('Microphone permission is required to record a message.');
+      if (!granted) throw new Error(i18n.t('voice.microphoneRequired'));
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       audioModeSet = true;
       if (recording.cancelled) return;

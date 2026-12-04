@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ClipboardList, Layers, MessageSquare, Mic, Play, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
+import { catalogTopicTitle, skillName as localizedSkillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { AppCard } from '@/components/common/AppCard';
@@ -48,7 +49,11 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
   const open = (thread: MarkConversation, action: 'chat' | 'generate' | 'replay') => {
     router.push({
       pathname: action === 'replay' ? '/study-replay' : '/mark',
-      params: { conversationId: String(thread.id), generateNext: action === 'generate' ? '1' : undefined },
+      params: {
+        conversationId: String(thread.id),
+        generateNext: action === 'generate' ? '1' : undefined,
+        studyKind: action === 'replay' ? studyKindFromContext(thread.context) : undefined,
+      },
     });
   };
 
@@ -92,7 +97,8 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
               ? formatDateLabel(toDateString(new Date(thread.last_message_at)), t, localeFor(language))
               : null;
             const spoken = thread.modality === 'voice';
-            const skillName = thread.patient ? t('skills.patient_simulator') : thread.skill?.name;
+            const skillName = thread.patient ? t('skills.patient_simulator') : thread.skill ? localizedSkillName(t, thread.skill) : undefined;
+            const title = thread.title && thread.title !== thread.skill?.name ? catalogTopicTitle(t, thread.title) : skillName;
             const format = studyKindFromContext(thread.context);
             const plan = testPlanFromContext(thread.context);
             const formatLabel = plan ? t(testModeLabels[plan.mode]) : format ? t(studyKindLabels[format]) : null;
@@ -109,7 +115,7 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
                     : <MessageSquare size={19} color={colors.blue} />}
                   <View style={{ flex: 1 }}>
                     <Text style={styles.title} numberOfLines={1}>
-                      {thread.patient?.name ?? thread.title ?? skillName ?? `#${thread.id}`}
+                      {thread.patient?.name ?? title ?? `#${thread.id}`}
                     </Text>
                     <Text style={styles.meta} numberOfLines={1}>
                       {[formatLabel ?? skillName, day, formatLabel ? null : thread.context].filter(Boolean).join(' · ')}

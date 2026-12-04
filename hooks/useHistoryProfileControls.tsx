@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import { CircleUserRound, MessagesSquare } from 'lucide-react-native';
 import type { TabHeaderAction } from '@/components/common/TabHeader';
 import { useLanguage } from '@/context/LanguageContext';
@@ -20,10 +19,7 @@ export function useHistoryProfileControls(): { native: HeaderIconItem[]; fallbac
       identifier,
       sfSymbol,
       accessibilityLabel: t(label),
-      onPress: () => {
-        void Haptics.selectionAsync();
-        router.push(route);
-      },
+      onPress: () => router.push(route),
     })),
     fallback: controls.map(({ route, label, Icon }) => ({
       icon: <Icon size={21} color={colors.blue} />,

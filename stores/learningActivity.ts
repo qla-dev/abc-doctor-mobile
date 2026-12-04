@@ -1,7 +1,15 @@
-import { emptyLearningLedger, learningDay, recordActivity, recordFlashcardReview, recordQuizGrade, summarizeLearning, type LearningActivity, type LearningLedger } from '@/lib/learningProgress';
+import { activityXp, emptyLearningLedger, learningDay, recordActivity, recordFlashcardReview, recordQuizGrade, summarizeLearning, type LearningActivity, type LearningLedger } from '@/lib/learningProgress';
 import { conversationKey, conversationStorage } from './conversationStorage';
 
 export const learningActivityKey = () => conversationKey('learning-activity');
+export const learningChallengeCompletionKey = () => conversationKey('learning-challenge-completed-day');
+
+export function recordLearningChallengeCompletion(day: number) {
+  const key = learningChallengeCompletionKey();
+  if ((conversationStorage.getNumber(key) ?? 0) < day) conversationStorage.set(key, day);
+}
+
+export const readLearningChallengeCompletion = () => conversationStorage.getNumber(learningChallengeCompletionKey());
 
 function read(key: string): LearningLedger {
   try {
@@ -16,10 +24,14 @@ export function trackLearning(kind: LearningActivity, id: string | number, date 
   try {
     const ledger = read(key);
     const day = learningDay(Number.isNaN(date.getTime()) ? new Date() : date);
-    if (recordActivity(ledger, kind, id, day)) conversationStorage.set(key, JSON.stringify(ledger));
+    if (recordActivity(ledger, kind, id, day)) {
+      conversationStorage.set(key, JSON.stringify(ledger));
+      return activityXp[kind];
+    }
   } catch {
     // Counting activity must not interrupt a completed answer or a delivered message.
   }
+  return 0;
 }
 
 export function trackQuizGrade(messageId: number, correct: boolean) {
@@ -36,10 +48,14 @@ export function trackFlashcardReview(messageId: number, replayId?: string) {
   try {
     const key = learningActivityKey();
     const ledger = read(key);
-    if (recordFlashcardReview(ledger, messageId, replayId)) conversationStorage.set(key, JSON.stringify(ledger));
+    if (recordFlashcardReview(ledger, messageId, replayId)) {
+      conversationStorage.set(key, JSON.stringify(ledger));
+      return replayId ? activityXp.flashcards : 0;
+    }
   } catch {
     // Tracking must not interrupt the review.
   }
+  return 0;
 }
 
 export const readLearningProgress = () => summarizeLearning(read(learningActivityKey()));

@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type PressableProps, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View, type PressableProps, type SwitchProps, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -42,8 +42,9 @@ export function CheckRow({ label, description, checked, onToggle, last }: {
   );
 }
 
-export function SettingsRow({ label, description, leading, tileStyle, trailing, badge, onPress, disabled, accessibilityRole = 'button', accessibilityState, last }: {
+export function SettingsRow({ label, labelColor, description, leading, tileStyle, trailing, badge, onPress, disabled, accessibilityRole = 'button', accessibilityState, last }: {
   label: string;
+  labelColor?: string;
   description?: string;
   leading: ReactNode;
   tileStyle?: ViewStyle;
@@ -57,10 +58,10 @@ export function SettingsRow({ label, description, leading, tileStyle, trailing, 
 }) {
   const { colors } = useTheme();
   const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14, minHeight: 56 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingStart: 14, paddingEnd: 16, minHeight: 56 },
     tile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
     body: { flex: 1, minWidth: 0 },
-    label: { color: colors.text, fontSize: 15, fontWeight: '600' },
+    label: { color: labelColor ?? colors.text, fontSize: 15, fontWeight: '600' },
     description: { color: colors.muted, fontSize: 12.5, marginTop: 1 },
     pill: { minHeight: 24, paddingHorizontal: 9, borderRadius: 12, justifyContent: 'center' },
     pillText: { fontSize: 11.5, fontWeight: '700' },
@@ -116,16 +117,14 @@ export function OptionRow({ label, leading, selected, onSelect, last }: {
   );
 }
 
-/** High-yield rating as filled stars, so the count reads at a glance rather than as a number. */
-export function HighYieldStars({ rating, size = 12 }: { rating: number; size?: number }) {
+const settingsSwitchSlot: ViewStyle = { width: 56, alignItems: 'flex-end', justifyContent: 'center' };
+
+export function SettingsSwitch(props: Pick<SwitchProps, 'accessibilityLabel' | 'disabled' | 'onValueChange' | 'value'>) {
   const { colors } = useTheme();
   return (
-    <Text
-      accessibilityLabel={`High yield ${rating} of 5`}
-      style={{ color: colors.orange, fontSize: size, letterSpacing: 0.5 }}
-    >
-      {'★'.repeat(rating)}{'☆'.repeat(Math.max(0, 5 - rating))}
-    </Text>
+    <View style={settingsSwitchSlot}>
+      <Switch {...props} trackColor={{ true: colors.blue, false: colors.input }} ios_backgroundColor={colors.input} />
+    </View>
   );
 }
 

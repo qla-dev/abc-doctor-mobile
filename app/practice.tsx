@@ -20,9 +20,9 @@ import { conversationKey, conversationStorage } from '@/stores/conversationStora
 import { createGlobalStyles } from '@/theme/styles';
 
 const SECTION_LABELS: Record<string, string> = {
-  strengths: 'Strengths',
-  improvements: 'Areas for Improvement',
-  critical_errors: 'Critical Errors',
+  strengths: 'practice.strengths',
+  improvements: 'practice.improvements',
+  critical_errors: 'practice.criticalErrors',
 };
 
 const SECTION_COLORS: Record<string, (c: any) => string> = {
@@ -98,7 +98,7 @@ function PracticeEncounter({ id }: { id: number }) {
               <AlertTriangle size={18} color={colors.red} />
               <Text style={[s.errorText, { color: colors.red }]}>{error}</Text>
             </View>
-            <AppButton label="Pokušaj ponovo" tone="danger" onPress={() => void refresh()} full />
+            <AppButton label={t('common.retry')} tone="danger" onPress={() => void refresh()} full />
           </AppCard>
         ) : null}
 
@@ -113,7 +113,7 @@ function PracticeEncounter({ id }: { id: number }) {
               <>
                 {timerEndsAt ? <CaseTimer endsAt={timerEndsAt} /> : null}
                 <AppButton
-                  label="Open conversation"
+                  label={t('practice.openConversation')}
                   icon={<MessageCircle size={18} color="#FFF" />}
                   onPress={() => {
                     void Haptics.selectionAsync();
@@ -122,7 +122,7 @@ function PracticeEncounter({ id }: { id: number }) {
                   full
                 />
                 <AppButton
-                  label={busy ? 'Finishing…' : 'Finish and review'}
+                  label={t(busy ? 'sim.finishingPractice' : 'sim.finishAndReview')}
                   tone="dark"
                   icon={busy ? <ActivityIndicator size="small" /> : <CheckCircle size={18} color={colors.text} />}
                   disabled={busy}
@@ -136,7 +136,7 @@ function PracticeEncounter({ id }: { id: number }) {
               <AppCard>
                 <View style={s.evaluatingRow}>
                   <ActivityIndicator color={colors.blue} />
-                  <Text style={[s.evaluatingText, { color: colors.muted }]}>Preparing your feedback…</Text>
+                  <Text style={[s.evaluatingText, { color: colors.muted }]}>{t('practice.preparingFeedback')}</Text>
                 </View>
               </AppCard>
             ) : null}
@@ -146,12 +146,12 @@ function PracticeEncounter({ id }: { id: number }) {
                 <View style={s.errorRow}>
                   <XCircle size={18} color={colors.red} />
                   <Text style={[s.errorText, { color: colors.red }]}>
-                    Feedback could not be generated. Your encounter is saved.
+                    {t('practice.feedbackFailed')}
                   </Text>
                 </View>
                 <View style={{ marginTop: 10 }}>
                   <AppButton
-                    label="Retry evaluation"
+                    label={t('practice.retryEvaluation')}
                     tone="danger"
                     icon={<RefreshCw size={16} color={colors.red} />}
                     disabled={busy}
@@ -173,7 +173,7 @@ function PracticeEncounter({ id }: { id: number }) {
                   <Award size={24} color={colors.green} />
                 </View>
                 <Text style={[s.scoreTitle, { color: colors.text }]}>
-                  {report.provisional ? 'Provisional feedback' : 'Your feedback'}
+                  {t(report.provisional ? 'practice.provisional' : 'practice.feedback')}
                 </Text>
                 {report.score !== null && (
                   <View style={[s.scoreBadge, { backgroundColor: colors.blue + '18' }]}>
@@ -187,7 +187,7 @@ function PracticeEncounter({ id }: { id: number }) {
             {(['strengths', 'improvements', 'critical_errors'] as const).map(key =>
               report[key].length ? (
                 <View key={key}>
-                  <SectionHeader title={SECTION_LABELS[key]} />
+                  <SectionHeader title={t(SECTION_LABELS[key])} />
                   <AppCard>
                     {report[key].map((item, i) => (
                       <View key={i} style={s.bulletRow}>
@@ -200,7 +200,7 @@ function PracticeEncounter({ id }: { id: number }) {
               ) : null,
             )}
 
-            {report.criteria.length > 0 && <SectionHeader title="Criteria" />}
+            {report.criteria.length > 0 && <SectionHeader title={t('practice.criteria')} />}
             {report.criteria.map((c, i) => (
               <AppCard key={i}>
                 <View style={s.criteriaHeader}>
@@ -215,14 +215,14 @@ function PracticeEncounter({ id }: { id: number }) {
                         : c.status === 'not_met' ? colors.red
                         : colors.orange,
                     }]}>
-                      {c.status.replace('_', ' ')}
+                      {t(c.status === 'met' ? 'practice.criterionMet' : c.status === 'not_met' ? 'practice.criterionNotMet' : 'practice.criterionPartial')}
                     </Text>
                   </View>
                 </View>
                 <Text style={[s.criteriaFeedback, { color: colors.muted }]}>{c.feedback}</Text>
                 {c.excerpts?.map((quote, q) => (
                   <View key={q} style={[s.quoteBox, { backgroundColor: colors.input }]}>
-                    <Text style={[s.quoteRole, { color: colors.secondaryText }]}>{quote.role}</Text>
+                    <Text style={[s.quoteRole, { color: colors.secondaryText }]}>{quote.role === 'user' ? t('practice.learner') : quote.role === 'assistant' ? t('practice.simulator') : quote.role}</Text>
                     <Text style={[s.quoteText, { color: colors.text }]}>"{quote.text}"</Text>
                   </View>
                 ))}
@@ -230,14 +230,14 @@ function PracticeEncounter({ id }: { id: number }) {
             ))}
 
             <AppButton
-              label="View conversation evidence"
+              label={t('practice.evidence')}
               tone="secondary"
               icon={<MessageCircle size={16} color={colors.text} />}
               onPress={() => router.push({ pathname: '/mark', params: { conversationId: String(id) } })}
               full
             />
             <AppButton
-              label="Practice another case"
+              label={t('practice.anotherCase')}
               icon={<RefreshCw size={16} color="#FFF" />}
               onPress={() => router.push('/practice')}
               full

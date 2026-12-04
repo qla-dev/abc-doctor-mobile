@@ -10,9 +10,10 @@ import { Mic, MicOff, PhoneOff, Volume2, VolumeX } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { darkColors } from '@/theme/colors';
 import { useLanguage } from '@/context/LanguageContext';
+import i18n from '@/i18n';
 import { ApiError } from '@/lib/api';
 import { Mark } from '@/services/mark';
-import { startVoiceSession, type VoiceSession } from '@/lib/realtimeVoice';
+import { startVoiceSession, VoiceUnavailableError, type VoiceSession } from '@/lib/realtimeVoice';
 
 /** One breath of the dot. Slow enough to read as an open line, not as a spinner. */
 const BREATH_MS = 1600;
@@ -76,7 +77,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
     onDrainReady?.(async () => {
       const complete = session.current ? await session.current.finish() : true;
       await Mark.flushTranscripts(conversationId);
-      if (!complete && practice) await Practice.event(conversationId, `gap_${Date.now()}`, { kind: 'action', description: 'Audio ended before its full transcription was available.' });
+      if (!complete && practice) await Practice.event(conversationId, `gap_${Date.now()}`, { kind: 'action', description: i18n.t('voice.transcriptIncomplete') });
       closeNow.current();
     });
     return () => onDrainReady?.(null);
@@ -115,8 +116,13 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
           onStateChange: state => {
             if (cancelled) return;
             if (state === 'connected') setStatus('ready');
-            if (state === 'playback-blocked') { setDetail('Audio playback was blocked. Reconnect to enable sound.'); setStatus('error'); }
-            if (state === 'failed' || state === 'closed') { session.current?.hangUp(); session.current = null; setStatus('error'); }
+            if (state === 'playback-blocked') { setDetail(i18n.t('voice.playbackBlocked')); setStatus('error'); }
+            if (state === 'failed' || state === 'closed') {
+              session.current?.hangUp();
+              session.current = null;
+              setDetail(i18n.t('voice.callInterrupted'));
+              setStatus('error');
+            }
           },
         });
 
@@ -129,7 +135,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
       } catch (e) {
         if (cancelled) return;
         setStatus('error');
-        setDetail(e instanceof ApiError ? e.message : (e as Error).message);
+        setDetail(e instanceof ApiError ? e.message : i18n.t(e instanceof VoiceUnavailableError ? 'voice.callUnavailable' : 'voice.realtimeFailed'));
       }
     })();
 
@@ -187,7 +193,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
         {status === 'ready' && detail ? <Text style={styles.detail} numberOfLines={1}>{detail}</Text> : null}
       </View>
 
-      {status === 'error' && !ending ? <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={{ color: colors.blue }}>Reconnect</Text></Pressable> : null}
+      {status === 'error' && !ending ? <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={{ color: colors.blue }}>{t('voice.reconnect')}</Text></Pressable> : null}
       <Pressable
         disabled={ending}
         onPress={() => {

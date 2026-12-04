@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { BottomScrollEdge, useBottomScrollEdgeRef } from '@/components/common/BottomScrollEdge';
+import { catalogTextByValue } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 import { Practice, type Workflow } from '@/services/practice';
@@ -68,8 +69,8 @@ export function PracticeWorkflowList() {
               <Pressable
                 key={workflow.id}
                 accessibilityRole="button"
-                accessibilityLabel={workflow.name}
-                accessibilityHint={workflow.purpose}
+                accessibilityLabel={catalogTextByValue(t, 'practiceWorkflowNames', workflow.name)}
+                accessibilityHint={catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose)}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   router.push({ pathname: '/practice', params: { workflowId: String(workflow.id) } });
@@ -82,10 +83,10 @@ export function PracticeWorkflowList() {
                     <Play size={20} color={colors.card} fill={colors.card} />
                   </View>
                 </View>
-                <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{workflow.name}</Text>
+                <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{catalogTextByValue(t, 'practiceWorkflowNames', workflow.name)}</Text>
                 {workflow.purpose ? (
                   <View style={[styles.description, { backgroundColor: colors.card + '99' }]}>
-                    <Text style={[styles.purpose, { color: colors.secondaryText }]}>{workflow.purpose}</Text>
+                    <Text style={[styles.purpose, { color: colors.secondaryText }]}>{catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose)}</Text>
                   </View>
                 ) : null}
               </Pressable>

@@ -31,7 +31,7 @@ export function AppButton({ label, onPress, tone = 'primary', icon, trailingIcon
       flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center',
       alignSelf: full ? 'stretch' : undefined,
     },
-    label: { fontSize: Platform.OS === 'android' ? 16 : 15, fontWeight: '700' },
+    label: { fontSize: Platform.OS === 'android' ? 16 : 15, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   });
   const button = (
     <Pressable

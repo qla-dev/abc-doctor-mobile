@@ -7,6 +7,7 @@ import { ChevronRight, ClipboardList } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { AppButton } from '@/components/common/AppButton';
 import { GlassPanel } from '@/components/common/GlassPanel';
+import { catalogTextByValue } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { randomAgeBand, type Difficulty } from '@/lib/caseGenerator';
 import { caseTimerKey, DEFAULT_CASE_MINUTES, parseCaseMinutes } from '@/lib/caseTimer';
@@ -50,7 +51,7 @@ export function PracticeSetup({ workflowId }: { workflowId?: number }) {
 
   const selectedScenarios = scenarios.filter(scenario => selection === null || selection.includes(scenario.id));
   const summary = selectedScenarios.length === 1
-    ? selectedScenarios[0].name
+    ? catalogTextByValue(t, 'practiceScenarioNames', selectedScenarios[0].name)
     : t('practice.selected', { selected: selectedScenarios.length, total: scenarios.length });
 
   const start = useCallback(async (mode: PatientStartMode, level: Difficulty, duration?: number) => {

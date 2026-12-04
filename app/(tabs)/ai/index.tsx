@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { FallbackTabHeader, useTabBarClearance } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
@@ -7,12 +7,14 @@ import { useStreakControl } from '@/hooks/useStreakControl';
 import { useHistoryProfileControls } from '@/hooks/useHistoryProfileControls';
 import {
   Brain, ChevronRight, ClipboardList, Ear, MessageSquareText, Mic,
-  Search, Stethoscope, X,
+  Stethoscope,
 } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { catalogTextByValue, skillDescription, skillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { AppCard } from '@/components/common/AppCard';
+import { CatalogSearchField } from '@/components/common/CatalogSearchField';
 import { Mark, type Modality, type MarkSkill } from '@/services/mark';
 import { ApiError } from '@/lib/api';
 import { Practice, type Workflow } from '@/services/practice';
@@ -71,8 +73,8 @@ export default function AiScreen() {
   }, []));
 
   const searching = Boolean(query.trim());
-  const filteredSkills = skills.filter(skill => matchesCatalogSearch(query, skill.name, skill.description, skill.key, t('ai.modes')));
-  const filteredWorkflows = workflows.filter(workflow => matchesCatalogSearch(query, workflow.name, workflow.purpose, t('ai.workflows'), t('ai.practiceTitle')));
+  const filteredSkills = skills.filter(skill => matchesCatalogSearch(query, skillName(t, skill), skillDescription(t, skill), skill.name, skill.key, t('ai.modes')));
+  const filteredWorkflows = workflows.filter(workflow => matchesCatalogSearch(query, catalogTextByValue(t, 'practiceWorkflowNames', workflow.name), catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose), workflow.name, t('ai.workflows'), t('ai.practiceTitle')));
 
   /**
    * Every way in comes through here: the thread is opened first, so the chat screen is a
@@ -127,8 +129,7 @@ export default function AiScreen() {
     skillDesc: { color: colors.muted, fontSize: 12.5, marginTop: 2 },
     skillError: { color: colors.red, fontSize: 13.5 },
     modeIcons: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.input, borderRadius: 16, paddingHorizontal: 14 },
-    searchInput: { flex: 1, minWidth: 0, minHeight: 48, color: colors.text, fontSize: 15 },
+    advisory: { color: colors.secondaryText, fontSize: 13, lineHeight: 19, paddingVertical: 4, textAlign: 'center' },
   });
   const practiceModes = (
     <View style={styles.modeIcons}>
@@ -153,6 +154,7 @@ export default function AiScreen() {
         left={[streak.fallback]}
         right={historyProfile.fallback}
       />
+      {!usesNativeHeader && <CatalogSearchField value={query} onChangeText={setQuery} placeholder={t('ai.searchPlaceholder')} />}
 
       <ScrollView
         style={{ flex: 1 }}
@@ -164,29 +166,6 @@ export default function AiScreen() {
         keyboardDismissMode="on-drag"
       >
         <View style={g.scrollContent}>
-          {!usesNativeHeader ? (
-            <View style={styles.search}>
-              <Search size={18} color={colors.muted} />
-              <TextInput
-                value={query}
-                onChangeText={setQuery}
-                placeholder={t('ai.searchPlaceholder')}
-                accessibilityLabel={t('ai.searchPlaceholder')}
-                placeholderTextColor={colors.muted}
-                autoFocus={false}
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="search"
-                onSubmitEditing={() => Keyboard.dismiss()}
-                style={styles.searchInput}
-              />
-              {query ? (
-                <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel={t('ai.clearSearch')} hitSlop={10}>
-                  <X size={18} color={colors.muted} />
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
           {skillsError ? <Text style={styles.skillError}>{skillsError}</Text> : null}
           {loadingSkills ? <ActivityIndicator color={colors.blue} /> : null}
 
@@ -202,9 +181,9 @@ export default function AiScreen() {
                     <Icon size={20} color={tintFor(look.tone)} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.skillLabel}>{skill.name}</Text>
-                    {skill.description ? (
-                      <Text style={styles.skillDesc} numberOfLines={2}>{skill.description}</Text>
+                    <Text style={styles.skillLabel}>{skillName(t, skill)}</Text>
+                    {skillDescription(t, skill) ? (
+                      <Text style={styles.skillDesc} numberOfLines={2}>{skillDescription(t, skill)}</Text>
                     ) : null}
                   </View>
                   <View style={styles.modeIcons}>
@@ -246,8 +225,8 @@ export default function AiScreen() {
                       <ClipboardList size={20} color={colors.blue} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.skillLabel}>{workflow.name}</Text>
-                      <Text style={styles.skillDesc} numberOfLines={2}>{workflow.purpose}</Text>
+                      <Text style={styles.skillLabel}>{catalogTextByValue(t, 'practiceWorkflowNames', workflow.name)}</Text>
+                      <Text style={styles.skillDesc} numberOfLines={2}>{catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose)}</Text>
                     </View>
                     {practiceModes}
                     <ChevronRight size={16} color={colors.muted} />
@@ -259,6 +238,7 @@ export default function AiScreen() {
               ) : null}
             </>
           ) : null}
+          <Text style={styles.advisory}>{t('ai.advisory')}</Text>
         </View>
       </ScrollView>
     </View>

@@ -21,6 +21,7 @@ import { KeyboardChatScrollView, useReanimatedKeyboardAnimation, type KeyboardCh
 import * as Haptics from 'expo-haptics';
 import { ChevronLeft, History, Lightbulb } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { skillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { FallbackTabHeader } from '@/components/common/TabHeader';
@@ -503,7 +504,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   // The server stores one case per conversation, including when reopened from history.
   const patient = conversation?.patient ?? null;
   const activeSkill = conversation?.skill ?? skills.find(skill => skill.id === conversation?.mark_skill_id);
-  const skillLabel = patient ? t('sim.symptoms') : conversation?.is_practice ? t('sim.practiceDetails') : (activeSkill?.name ?? t('ai.title'));
+  const skillLabel = patient ? t('sim.symptoms') : conversation?.is_practice ? t('sim.practiceDetails') : (activeSkill ? skillName(t, activeSkill) : t('ai.title'));
   const openComposerDetails = (title: string, description: string) => {
     bar.current?.blur();
     setComposerDetails({ title, description });
@@ -606,9 +607,9 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     : (studyFinished ? 'quiz.bonusQuestion' : 'quiz.next'));
   const continuedStudy = useRef(false);
   useEffect(() => {
-    if (generateNext !== '1' || continuedStudy.current || !latestQuiz || !studyLabel) return;
+    if (generateNext !== '1' || continuedStudy.current || studyFinished || !latestQuiz || !studyLabel) return;
     if (submit(nextStudyLabel, 'text', true)) continuedStudy.current = true;
-  }, [generateNext, latestQuiz, nextStudyLabel, studyLabel, submit]);
+  }, [generateNext, latestQuiz, nextStudyLabel, studyFinished, studyLabel, submit]);
   const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !seen.current.has(latest.id) ? latest.id : null;
   const typing = landing ?? typingId;
 
@@ -634,6 +635,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     setOpened(true);
     talk();
   }, [autoVoice, conversation, opened, talk]);
+  const loadingConversation = Boolean(conversationId && !conversation && !error && empty == null);
 
   const styles = StyleSheet.create({
     error: { color: colors.red, fontSize: 13.5 },
@@ -696,17 +698,15 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         scrollEventThrottle={16}
         // Only the native bar insets the content under itself; the fallback one takes real room.
         contentInsetAdjustmentBehavior={usesNativeHeader ? 'automatic' : 'never'}
-        contentContainerStyle={{
+        contentContainerStyle={[{
           padding: 20, paddingBottom: barHeight + insets.bottom + 12,
           gap: 22, width: '100%', maxWidth: 860, alignSelf: 'center',
-        }}
+        }, loadingConversation && { flexGrow: 1, justifyContent: 'center' }]}
       >
         {error && !composer ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
         {/* Before there is a thread: whatever the host puts here, or a wait if one is coming. */}
-        {!conversation && !error ? (empty ?? (
-          conversationId ? <ActivityIndicator color={colors.blue} style={{ marginTop: 24 }} /> : null
-        )) : null}
+        {!conversation && !error ? (empty ?? (loadingConversation ? <ActivityIndicator color={colors.blue} /> : null)) : null}
 
         {conversation ? (
           <>
@@ -783,7 +783,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
             Not during a call. On the line there is nothing to wait for — he answers out loud as
             you speak, and a line saying he is thinking would be describing the silence between
             two people talking. */}
-        {(busy || starting) && !calling ? <MarkThinking skill={conversation?.skill?.name} /> : null}
+        {(busy || starting) && !calling ? <MarkThinking skill={activeSkill ? skillName(t, activeSkill) : undefined} /> : null}
 
       </KeyboardChatScrollView>
 
@@ -981,12 +981,14 @@ function ChatHeader({ onHistory, onHint, patientName, practiceTitle }: {
    */
   const usesNativeHeader = useScreenHeader({
     title,
+    left: [{ sfSymbol: 'chevron.backward', accessibilityLabel: t('common.back'), identifier: 'mark-back', onPress: () => router.back() }],
     right: [
       { sfSymbol: 'clock.arrow.circlepath', accessibilityLabel: t('history.title'), identifier: 'history', onPress: onHistory },
       ...(hintAction ? [{ ...hintAction, sfSymbol: 'lightbulb', identifier: 'hint' }] : []),
     ],
     nativeOptions: {
       headerLargeTitleEnabled: false,
+      headerBackVisible: false,
       headerTransparent: true,
       headerShadowVisible: false,
       headerStyle: undefined,

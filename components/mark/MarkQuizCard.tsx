@@ -27,8 +27,9 @@ export function readMarkQuiz(value: unknown): Quiz | null {
   return { kind, question, options: kind === 'multiple' ? options as string[] : [], correctIndex, explanation };
 }
 
-export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false, disabled = false, replayId, fillFlashcard = false }: {
+export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false, disabled = false, replayId, fillFlashcard = false, onEarnXp }: {
   quiz: Quiz; messageId: number; onNext?: () => void; nextLabel?: string; busy?: boolean; disabled?: boolean; replayId?: string; fillFlashcard?: boolean;
+  onEarnXp?: (xp: number) => void;
 }) {
   const { t } = useLanguage();
   const { colors } = useTheme();
@@ -41,6 +42,10 @@ export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false,
   const [flipped, setFlipped] = useState(() => !replay && quiz.kind === 'flashcards' && conversationStorage.getBoolean(answerKey) === true);
   const [seenAnswer, setSeenAnswer] = useState(flipped);
   const reviewed = useRef(seenAnswer);
+  const trackAnswer = () => {
+    const xp = trackLearning('answers', activityId);
+    onEarnXp?.(xp);
+  };
   const correctIndex = 'correctIndex' in quiz ? quiz.correctIndex : undefined;
   useEffect(() => {
     if (!replay && selected !== undefined && correctIndex !== undefined) {
@@ -61,7 +66,8 @@ export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false,
           if (!reviewed.current) {
             reviewed.current = true;
             if (!replay) conversationStorage.set(answerKey, true);
-            trackFlashcardReview(messageId, replayId);
+            const xp = trackFlashcardReview(messageId, replayId);
+            onEarnXp?.(xp);
             setSeenAnswer(true);
           }
           setFlipped(value => !value);
@@ -101,7 +107,7 @@ export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false,
                 if (!answer) return;
                 Keyboard.dismiss();
                 if (!replay) conversationStorage.set(answerKey, answer);
-                trackLearning('answers', activityId);
+                trackAnswer();
                 setSubmitted(answer);
               }} />
             </>
@@ -132,7 +138,7 @@ export function MarkQuizCard({ quiz, messageId, onNext, nextLabel, busy = false,
                 conversationStorage.set(answerKey, index);
                 trackQuizGrade(messageId, index === quiz.correctIndex);
               }
-              trackLearning('answers', activityId);
+              trackAnswer();
               setSelected(index);
             }}
           />

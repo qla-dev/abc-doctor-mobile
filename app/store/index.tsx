@@ -2,19 +2,26 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MessageCircle, Mic, Crown, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useLanguage } from '@/context/LanguageContext';
 import { AppCard } from '@/components/common/AppCard';
-import { usePurchaseState } from '@/hooks/usePurchases';
+import { localeFor } from '@/lib/dateLabel';
+import { MESSAGE_PRODUCTS, SUBSCRIPTION_PRODUCTS, VOICE_PRODUCTS } from '@/lib/purchases';
+import { activeSubscriptionTier, priceLabel, usePurchaseState, useStorePrices } from '@/hooks/usePurchases';
 import { createGlobalStyles } from '@/theme/styles';
 
 export default function StoreIndex() {
   const { colors } = useTheme();
+  const { t, language } = useLanguage();
+  const prices = useStorePrices();
+  const locale = localeFor(language);
+  const number = new Intl.NumberFormat(locale);
+  const startingPrice = (product: { productId: string; listPrice: number }) => priceLabel(prices.data, product.productId, product.listPrice, locale);
   const router = useRouter();
   const { data: state } = usePurchaseState();
   const g = createGlobalStyles(colors);
 
-  const tierLabel = state?.subscription_tier
-    ? state.subscription_tier === 'pro' ? 'Pro' : 'Basic'
-    : null;
+  const activeTier = activeSubscriptionTier(state);
+  const tierLabel = activeTier === 'pro' ? 'Pro' : activeTier === 'basic' ? 'Basic' : null;
 
   const cards: {
     title: string;
@@ -26,30 +33,30 @@ export default function StoreIndex() {
     route: '/store/messages' | '/store/voice' | '/store/subscription';
   }[] = [
     {
-      title: 'Poruke',
-      subtitle: 'AI tekstualni razgovori',
+      title: t('store.messages'),
+      subtitle: t('store.aiText'),
       icon: MessageCircle,
       iconColor: colors.blue,
-      badge: state ? `${state.messages}` : '—',
-      price: 'od $2.99',
+      badge: state ? number.format(state.messages) : '—',
+      price: t('store.fromPrice', { price: startingPrice(MESSAGE_PRODUCTS[0]) }),
       route: '/store/messages',
     },
     {
-      title: 'Glasovne minute',
-      subtitle: 'AI glasovni razgovori',
+      title: t('store.voiceMinutes'),
+      subtitle: t('store.aiVoice'),
       icon: Mic,
       iconColor: colors.green,
-      badge: state ? `${state.voice_minutes}` : '—',
-      price: 'od $5.99',
+      badge: state ? number.format(state.voice_minutes) : '—',
+      price: t('store.fromPrice', { price: startingPrice(VOICE_PRODUCTS[0]) }),
       route: '/store/voice',
     },
     {
-      title: 'Pretplata',
-      subtitle: tierLabel ? `${tierLabel} plan aktivan` : 'Nadogradi svoj račun',
+      title: t('store.subscription'),
+      subtitle: tierLabel ? t('store.activePlan', { plan: tierLabel }) : t('store.upgrade'),
       icon: Crown,
       iconColor: colors.orange,
-      badge: tierLabel ?? 'Besplatno',
-      price: 'od $9.99/mj',
+      badge: tierLabel ?? t('store.free'),
+      price: t('store.fromPrice', { price: t('store.perMonth', { price: startingPrice(SUBSCRIPTION_PRODUCTS[0]) }) }),
       route: '/store/subscription',
     },
   ];
@@ -63,21 +70,27 @@ export default function StoreIndex() {
     >
       {state && (
         <AppCard>
-          <Text style={[s.balanceTitle, { color: colors.text }]}>Stanje računa</Text>
+          <Text style={[s.balanceTitle, { color: colors.text }]}>{t('store.balance')}</Text>
           <View style={s.balanceRow}>
             <View style={s.balanceStat}>
-              <Text style={[s.balanceValue, { color: colors.blue }]}>{state.messages}</Text>
-              <Text style={[s.balanceLabel, { color: colors.muted }]}>poruka</Text>
+              <Text style={[s.balanceValue, { color: colors.blue }]}>{number.format(state.messages)}</Text>
+              <Text style={[s.balanceLabel, { color: colors.muted }]}>{t('store.messages')}</Text>
             </View>
             <View style={[s.balanceDivider, { backgroundColor: colors.separator }]} />
             <View style={s.balanceStat}>
-              <Text style={[s.balanceValue, { color: colors.green }]}>{state.voice_minutes}</Text>
-              <Text style={[s.balanceLabel, { color: colors.muted }]}>minuta</Text>
+              <Text style={[s.balanceValue, { color: colors.green }]}>{number.format(state.voice_minutes)}</Text>
+              <Text style={[s.balanceLabel, { color: colors.muted }]}>{t('store.minutes')}</Text>
             </View>
             <View style={[s.balanceDivider, { backgroundColor: colors.separator }]} />
             <View style={s.balanceStat}>
-              <Text style={[s.balanceValue, { color: colors.orange }]}>{tierLabel ?? '—'}</Text>
-              <Text style={[s.balanceLabel, { color: colors.muted }]}>plan</Text>
+              <Text
+                accessibilityRole={tierLabel ? undefined : 'button'}
+                onPress={tierLabel ? undefined : () => router.push('/store/subscription')}
+                style={[s.balanceValue, { color: colors.orange }, !tierLabel && { fontSize: 16 }]}
+              >
+                {tierLabel ?? t('settings.activatePlan')}
+              </Text>
+              <Text style={[s.balanceLabel, { color: colors.muted }]}>{t('store.plan')}</Text>
             </View>
           </View>
         </AppCard>

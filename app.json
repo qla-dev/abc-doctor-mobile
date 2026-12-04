@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABC Doctors",
     "slug": "abc-doctor-mobile",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -128,7 +128,8 @@
         "expo-notifications",
         {
           "color": "#007AFF",
-          "defaultChannel": "reviews"
+          "defaultChannel": "reviews",
+          "sounds": ["./assets/audio/study_reminder.wav"]
         }
       ],
       [

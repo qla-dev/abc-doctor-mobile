@@ -1,5 +1,6 @@
 import { Component, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import i18n from '@/i18n';
 import { darkColors } from '@/theme/colors';
 
 type Props = { children: ReactNode };
@@ -27,8 +28,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <View style={styles.screen}>
-        <Text style={styles.title}>Something broke on this screen</Text>
-        <Text style={styles.body}>{error.message}</Text>
+        <Text style={styles.title}>{i18n.t('common.screenError')}</Text>
+        {__DEV__ && <Text style={styles.body}>{error.message}</Text>}
       </View>
     );
   }

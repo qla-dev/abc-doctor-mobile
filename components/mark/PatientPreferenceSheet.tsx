@@ -82,7 +82,7 @@ export function PatientPreferenceSheet({ field, setup, onSave, onClose }: {
         <View style={styles.quickBody}>
           <View style={styles.quickHeading}>
             <Text accessibilityRole="header" style={[styles.quickTitle, { color: colors.text }]}>{t('setup.quickStart')}</Text>
-            <HeaderCircleButton accessibilityLabel={t('common.cancel')} onPress={() => sheet.current?.close()}>
+            <HeaderCircleButton accessibilityLabel={t('common.cancel')} hapticOnPress={false} onPress={() => sheet.current?.close()}>
               <X size={22} color={colors.text} />
             </HeaderCircleButton>
           </View>

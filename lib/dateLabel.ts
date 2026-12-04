@@ -34,6 +34,13 @@ export function localeFor(language: string): string {
   return 'en-US';
 }
 
+export function formatCalendarDate(value: string, locale: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const date = fromDateString(value);
+  if (toDateString(date) !== value) return '';
+  return date.toLocaleDateString(locale, { dateStyle: 'long' });
+}
+
 /**
  * Relative where that reads better, the calendar date otherwise — the header's left slot is
  * short, so the shortest true label wins. Same rule as fitness's `formatDateLabel`.

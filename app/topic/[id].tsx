@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Bookmark, BookmarkCheck, ClipboardList, Lightbulb } from 'lucide-react-native';
@@ -13,8 +13,7 @@ import { SectionHeader } from '@/components/common/SectionHeader';
 import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useHandbook } from '@/hooks/useHandbook';
-import { AppField } from '@/components/common/AppField';
-import { Bookmarks, Notes, Progress } from '@/services/storage';
+import { Bookmarks, Progress } from '@/services/storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TopicDetailScreen() {
@@ -33,7 +32,6 @@ function TopicDetail() {
   const topic = handbook.data?.topics.find(item => item.id === id);
 
   const [bookmarked, setBookmarked] = useState(() => (id ? Bookmarks.has(id) : false));
-  const [note, setNote] = useState(() => (id ? Notes.get(id) : ''));
 
   // Opening a topic counts as having read it. Progress.set only ever raises the stored value,
   // so re-reading a finished topic cannot undo it.
@@ -43,12 +41,6 @@ function TopicDetail() {
 
   useEffect(() => {
     setBookmarked(id ? Bookmarks.has(id) : false);
-    setNote(id ? Notes.get(id) : '');
-  }, [id]);
-
-  const saveNote = useCallback((text: string) => {
-    setNote(text);
-    if (id) Notes.set(id, text);
   }, [id]);
 
   const styles = StyleSheet.create({
@@ -146,18 +138,6 @@ function TopicDetail() {
             <Text style={styles.body}>{item.title}</Text>
           </AppCard>
         ))}
-
-        <SectionHeader title={t('settings.data')} />
-        <AppCard>
-          <AppField
-            label={t('handbook.bookmarked')}
-            hideLabel
-            value={note}
-            onChangeText={saveNote}
-            placeholder={t('topic.overview')}
-            multiline
-          />
-        </AppCard>
       </ScrollView>
 
       <BottomScrollEdge

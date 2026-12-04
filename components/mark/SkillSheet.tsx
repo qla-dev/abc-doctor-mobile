@@ -4,6 +4,7 @@ import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
 import { Brain, Ear, Mic, Check } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { skillDescription, skillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
 import { CustomBottomSheet } from '@/components/common/Sheets';
 import type { Modality, MarkSkill } from '@/services/mark';
@@ -65,8 +66,8 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
       <BottomSheetScrollView contentContainerStyle={{ paddingBottom: 8 }}>
         <View style={styles.pills}>
           {([
-            { key: 'symptoms' as Category, label: 'Simptomi' },
-            { key: 'interpretation' as Category, label: 'Interpretacija' },
+            { key: 'symptoms' as Category, label: t('ai.skillSymptoms') },
+            { key: 'interpretation' as Category, label: t('ai.skillInterpretation') },
           ]).map(cat => {
             const on = category === cat.key;
             return (
@@ -111,11 +112,11 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
                   <Icon size={19} color={tint} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.name} numberOfLines={1}>{skill.name}</Text>
+                  <Text style={styles.name} numberOfLines={1}>{skillName(t, skill)}</Text>
                 </View>
               </View>
-              {skill.description ? (
-                <Text style={styles.desc} numberOfLines={3}>{skill.description}</Text>
+              {skillDescription(t, skill) ? (
+                <Text style={styles.desc} numberOfLines={3}>{skillDescription(t, skill)}</Text>
               ) : null}
               {active ? <Check size={16} color={tint} style={styles.tick} /> : null}
             </Pressable>
@@ -124,7 +125,7 @@ export function SkillSheet({ open, onClose, skills, activeKey, onStart, starting
 
         {filtered.length === 0 && skills.length > 0 ? (
           <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center', paddingVertical: 24 }}>
-            No skills in this category
+            {t('ai.noSkillsHere')}
           </Text>
         ) : null}
         {skills.length === 0 ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 24 }} /> : null}

@@ -1,4 +1,5 @@
 import i18n from '@/i18n';
+import { catalogTextByValue } from '@/i18n/catalogText';
 import { requestAiConsent, requiresAiConsent } from '@/lib/aiConsent';
 import { PUBLIC_SITE, resolvePublicSite } from '@/lib/publicSite';
 
@@ -69,6 +70,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   if (token !== (_authToken ?? accessToken)) throw new ApiError(i18n.t('legal.sessionChanged'), 0);
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
+  headers.set('Accept-Language', i18n.resolvedLanguage ?? i18n.language ?? 'en');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (options.body) headers.set('Content-Type', 'application/json');
 
@@ -76,9 +78,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   try {
     response = await fetch(url, { ...options, headers });
   } catch (cause) {
-    // A refused connection is the usual first run: the API is not up, or this is a device that
-    // cannot see 127.0.0.1. Say which URL was tried rather than "Network request failed".
-    throw new ApiError(`Ne mogu doći do ${url}`, 0);
+    if (options.signal?.aborted) throw cause;
+    throw new ApiError(i18n.t('common.networkError'), 0);
   }
 
   const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
@@ -86,7 +87,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   if (response.status === 401 && token && token === (_authToken ?? accessToken)) { accessToken = null; onUnauthorized?.(); }
   if (!response.ok || !envelope) {
     throw new ApiError(
-      envelope?.message ?? `HTTP ${response.status}`,
+      envelope?.message
+        ? catalogTextByValue(key => i18n.t(key), 'apiMessages', envelope.message)
+        : i18n.t('common.requestFailed', { status: response.status }),
       response.status,
       (envelope?.errors as Record<string, string[]>) ?? {}
     );

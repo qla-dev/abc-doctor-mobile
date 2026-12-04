@@ -38,7 +38,7 @@ export function isAvailable(): boolean {
   return Boolean(WEB_API_KEY);
 }
 
-export async function storePrices(): Promise<StorePrices> {
+export async function storePrices(locale: string): Promise<StorePrices> {
   const purchases = await getPurchases();
   const offerings = await purchases.getOfferings();
   const prices: StorePrices = {};
@@ -48,7 +48,7 @@ export async function storePrices(): Promise<StorePrices> {
     for (const pkg of offering.availablePackages) {
       const product = pkg.rcBillingProduct;
       if (product?.currentPrice) {
-        const formatted = new Intl.NumberFormat('en-US', {
+        const formatted = new Intl.NumberFormat(locale, {
           style: 'currency',
           currency: product.currentPrice.currency,
         }).format(product.currentPrice.amountMicros / 1_000_000);

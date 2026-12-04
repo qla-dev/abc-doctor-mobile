@@ -7,7 +7,9 @@ import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { QuizOptionRow } from '@/components/common/QuizOptionRow';
 import { useLanguage } from '@/context/LanguageContext';
+import { catalogTopicTitle } from '@/i18n/catalogText';
 import { ApiError } from '@/lib/api';
+import { formatCalendarDate, localeFor } from '@/lib/dateLabel';
 import { challengeReviewQuery, dailyStatusQuery, leaderboardQuery, submitDailyChallenge, useDailyChallenge, type ChallengeReview, type DailyChallenge } from '@/hooks/useDailyChallenge';
 import { conversationKey, conversationStorage } from '@/stores/conversationStorage';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -16,7 +18,7 @@ import { createGlobalStyles } from '@/theme/styles';
 export default function DailyChallengeScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const daily = useDailyChallenge();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { colors } = useTheme();
   const g = createGlobalStyles(colors);
   const [result, setResult] = useState<ChallengeReview>();
@@ -49,7 +51,7 @@ export default function DailyChallengeScreen() {
             </AppCard>
           ) : (
             <>
-              <Text style={[styles.heading, { color: colors.text }]}>{showReview.title}</Text>
+              <Text style={[styles.heading, { color: colors.text }]}>{catalogTopicTitle(t, showReview.title)}</Text>
               <Text style={{ color: colors.muted }}><Lock size={13} color={colors.muted} /> {t('challenge.locked')}</Text>
               {showReview.questions.map((question, index) => (
                 <AppCard key={index}>
@@ -72,8 +74,8 @@ export default function DailyChallengeScreen() {
                 <AppCard key={item.id} onPress={() => router.push({ pathname: '/daily-challenge', params: { id: String(item.id) } })}>
                   <View style={styles.row}>
                     <View style={{ flex: 1, gap: 4 }}>
-                      <Text style={[styles.question, { color: colors.text }]}>{item.title}</Text>
-                      <Text style={{ color: colors.muted }}>{item.day}</Text>
+                      <Text style={[styles.question, { color: colors.text }]}>{catalogTopicTitle(t, item.title)}</Text>
+                      <Text style={{ color: colors.muted }}>{formatCalendarDate(item.day, localeFor(language))}</Text>
                     </View>
                     <ChevronRight size={16} color={colors.muted} />
                   </View>

@@ -5,6 +5,7 @@ import * as Google from 'expo-auth-session/providers/google';
 import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
+import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppleIcon, GoogleIcon } from '@/components/auth/SocialIcons';
 import { SettingsRow } from '@/components/common/Rows';
@@ -35,6 +36,7 @@ type Props = {
 
 export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
   const { colors, resolvedMode } = useTheme();
+  const { t } = useLanguage();
   const [working, setWorking] = useState(false);
   const linked = methods.find(m => m.provider === provider);
   const connected = !!linked;
@@ -63,11 +65,11 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
       const result = await promptGoogle();
       if (result.type !== 'success') { setWorking(false); return; }
       const idToken = result.params?.id_token || result.authentication?.idToken;
-      if (!idToken) throw new Error('Google nije vratio token.');
+      if (!idToken) throw new Error(t('auth.providerTokenMissing', { provider: 'Google' }));
       await Auth.linkMethod('google', { id_token: idToken });
       onUpdated();
     } catch (e: any) {
-      if (e?.code !== 'ERR_REQUEST_CANCELED') Alert.alert('Greška', e?.message ?? 'Pokušajte ponovo.');
+      if (e?.code !== 'ERR_REQUEST_CANCELED') Alert.alert(t('common.error'), t('auth.connectionFailed'));
     } finally {
       setWorking(false);
     }
@@ -75,7 +77,7 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
 
   const linkApple = async () => {
     if (Platform.OS !== 'ios') {
-      Alert.alert('Apple prijava', 'Dostupno samo na iOS uređajima.');
+      Alert.alert(name, t('auth.providerNotConfigured', { provider: name }));
       return;
     }
     setWorking(true);
@@ -86,7 +88,7 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
           AppleAuthentication.AppleAuthenticationScope.EMAIL,
         ],
       });
-      if (!credential.identityToken) throw new Error('Apple nije vratio token.');
+      if (!credential.identityToken) throw new Error(t('auth.providerTokenMissing', { provider: 'Apple' }));
       await Auth.linkMethod('apple', {
         identity_token: credential.identityToken,
         ...(credential.authorizationCode ? { authorization_code: credential.authorizationCode } : {}),
@@ -95,7 +97,7 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
     } catch (e: any) {
       const code = String(e?.code ?? '').toUpperCase();
       if (code !== 'ERR_REQUEST_CANCELED' && code !== 'ERR_CANCELED')
-        Alert.alert('Greška', e?.message ?? 'Pokušajte ponovo.');
+        Alert.alert(t('common.error'), t('auth.connectionFailed'));
     } finally {
       setWorking(false);
     }
@@ -103,24 +105,24 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
 
   const disconnect = () => {
     if (methods.length <= 1) {
-      Alert.alert(name, 'Ne možete ukloniti jedini način prijave.');
+      Alert.alert(name, t('auth.cannotUnlink'));
       return;
     }
     Alert.alert(
-      name,
-      `Uklonite ${name} prijavu? Vaš drugi način prijave ostaje aktivan.`,
+      t('auth.unlinkTitle', { provider: name }),
+      t('auth.unlinkBody'),
       [
-        { text: 'Odustani', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: `Ukloni ${name}`,
+          text: t('auth.unlink'),
           style: 'destructive',
           onPress: async () => {
             setWorking(true);
             try {
               await Auth.unlinkMethod(provider);
               onUpdated();
-            } catch (e: any) {
-              Alert.alert('Greška', e?.message ?? 'Pokušajte ponovo.');
+            } catch {
+              Alert.alert(t('common.error'), t('auth.connectionFailed'));
             } finally {
               setWorking(false);
             }
@@ -154,11 +156,11 @@ export function SignInMethodRow({ provider, methods, onUpdated, last }: Props) {
 
   return (
     <SettingsRow
-      label={connected ? name : `Poveži ${name}`}
-      description={connected ? linked.email ?? undefined : `Poveži račun za prijavu s ${name}`}
+      label={connected ? name : t('auth.linkProvider', { provider: name })}
+      description={connected ? linked.email ?? undefined : t('auth.linkProviderDetail', { provider: name })}
       leading={tileIcon}
       tileStyle={tileStyle}
-      badge={working ? undefined : connected ? { label: 'Povezano', tone: 'green' } : { label: 'Poveži' }}
+      badge={working ? undefined : connected ? { label: t('auth.linked'), tone: 'green' } : { label: t('auth.link') }}
       trailing={working ? <ActivityIndicator size="small" /> : undefined}
       disabled={working}
       onPress={handlePress}

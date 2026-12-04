@@ -1,40 +1,29 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Crown, Check, MessageCircle, Mic, Shield } from 'lucide-react-native';
+import { Crown, Check } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { PurchaseScreen } from '@/components/common/PurchaseScreen';
 import { useLanguage } from '@/context/LanguageContext';
 import { AppCard } from '@/components/common/AppCard';
+import { localeFor } from '@/lib/dateLabel';
 import { SegmentedControl } from '@/components/common/SegmentedControl';
-import { useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
+import { activeSubscriptionTier, useStorePrices, usePurchaseState, useInvalidatePurchaseState, priceLabel } from '@/hooks/usePurchases';
 import { buySubscription, SUBSCRIPTION_PRODUCTS, PurchaseCancelledError } from '@/lib/purchases';
 
 type Tier = 'basic' | 'pro';
 type Period = 'monthly' | 'annual';
 
-const TIERS: { key: Tier; name: string; tagline: string; color: string }[] = [
-  { key: 'basic', name: 'Basic', tagline: '300 poruka + 30 minuta/mj', color: '#007AFF' },
-  { key: 'pro', name: 'Pro', tagline: '800 poruka + 60 minuta/mj', color: '#FF9500' },
-];
-
-const FEATURES: { tier: Tier; label: string; icon: typeof MessageCircle }[] = [
-  { tier: 'basic', label: '300 poruka mjesečno', icon: MessageCircle },
-  { tier: 'basic', label: '30 glasovnih minuta mjesečno', icon: Mic },
-  { tier: 'pro', label: '800 poruka mjesečno', icon: MessageCircle },
-  { tier: 'pro', label: '60 glasovnih minuta mjesečno', icon: Mic },
-  { tier: 'pro', label: 'Prioritetna podrška', icon: Shield },
-];
-
-const PERIOD_OPTIONS: { value: Period; label: string }[] = [
-  { value: 'monthly', label: 'Mjesečno' },
-  { value: 'annual', label: 'Godišnje' },
+const TIERS: { key: Tier; name: string; color: string }[] = [
+  { key: 'basic', name: 'Basic', color: '#007AFF' },
+  { key: 'pro', name: 'Pro', color: '#FF9500' },
 ];
 
 export default function SubscriptionScreen() {
   const { colors } = useTheme();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const locale = localeFor(language);
   const router = useRouter();
   const prices = useStorePrices();
   const { data: state } = usePurchaseState();
@@ -46,11 +35,22 @@ export default function SubscriptionScreen() {
   const [error, setError] = useState('');
 
   const selectedProduct = SUBSCRIPTION_PRODUCTS.find(p => p.tier === tier && p.period === period)!;
-  const monthlyEquiv = period === 'annual'
-    ? `$${(selectedProduct.listPrice / 12).toFixed(2)}/mj`
-    : null;
+  const monthlyProduct = SUBSCRIPTION_PRODUCTS.find(p => p.tier === tier && p.period === 'monthly')!;
+  const billPeriod = period === 'monthly' ? 'store.perMonth' : 'store.perYear';
+  const selectedPrice = priceLabel(prices.data, selectedProduct.productId, selectedProduct.listPrice, locale);
+  const showListSavings = period === 'annual' && !prices.data?.[selectedProduct.productId] && !prices.data?.[monthlyProduct.productId];
+  const periodOptions: { value: Period; label: string }[] = [
+    { value: 'monthly', label: t('store.monthly') },
+    { value: 'annual', label: t('store.annual') },
+  ];
+  const features = [
+    t('store.monthlyAmount', { amount: t('store.messageCount', { count: selectedProduct.messages }) }),
+    t('store.monthlyAmount', { amount: t('store.minuteCount', { count: selectedProduct.minutes }) }),
+    ...(tier === 'pro' ? [t('store.priority')] : []),
+  ];
 
-  const isCurrentPlan = state?.subscription_tier === tier;
+  const activeTier = activeSubscriptionTier(state);
+  const isCurrentPlan = activeTier === tier;
 
   const handleBuy = async () => {
     setBuying(true);
@@ -62,7 +62,7 @@ export default function SubscriptionScreen() {
       router.back();
     } catch (e) {
       if (e instanceof PurchaseCancelledError) return;
-      setError(e instanceof Error ? e.message : 'Kupovina nije uspjela.');
+      setError(t('store.failed'));
     } finally {
       setBuying(false);
     }
@@ -70,7 +70,7 @@ export default function SubscriptionScreen() {
 
   return (
     <PurchaseScreen
-      buyLabel={isCurrentPlan ? 'Već ste pretplaćeni' : `Pretplati se · ${priceLabel(prices.data, selectedProduct.productId, selectedProduct.listPrice)}/${period === 'monthly' ? 'mj' : 'god'}`}
+      buyLabel={isCurrentPlan ? t('store.subscribed') : t('store.subscribe', { price: t(billPeriod, { price: selectedPrice }) })}
       buying={buying}
       error={error}
       onBuy={() => void handleBuy()}
@@ -82,20 +82,20 @@ export default function SubscriptionScreen() {
         </View>
         <Text style={[s.heroTitle, { color: colors.text }]}>ABC Doctors Pro</Text>
         <Text style={[s.heroDesc, { color: colors.muted }]}>
-          Pretplati se i dobij mjesečne poruke, glasovne minute i prioritetnu podršku.
+          {t('store.subscriptionDescription')}
         </Text>
       </View>
 
-      {state?.subscription_tier && (
+      {activeTier && (
         <AppCard>
           <View style={s.currentPlan}>
-            <Text style={[s.currentLabel, { color: colors.muted }]}>Trenutni plan</Text>
+            <Text style={[s.currentLabel, { color: colors.muted }]}>{t('store.currentPlan')}</Text>
             <Text style={[s.currentValue, { color: colors.text }]}>
-              {state.subscription_tier === 'pro' ? 'Pro' : 'Basic'}
+              {activeTier === 'pro' ? 'Pro' : 'Basic'}
             </Text>
-            {state.subscription_expires_at && (
+            {state?.subscription_expires_at && (
               <Text style={[s.currentExpiry, { color: colors.muted }]}>
-                Obnavlja se {new Date(state.subscription_expires_at).toLocaleDateString('hr-HR')}
+                {t('store.renews', { date: new Date(state.subscription_expires_at).toLocaleDateString(locale, { dateStyle: 'long' }) })}
               </Text>
             )}
           </View>
@@ -103,59 +103,59 @@ export default function SubscriptionScreen() {
       )}
 
       <View style={s.tierRow}>
-        {TIERS.map((t) => {
-          const active = tier === t.key;
+        {TIERS.map(option => {
+          const active = tier === option.key;
+          const allowance = SUBSCRIPTION_PRODUCTS.find(p => p.tier === option.key)!;
           return (
             <Pressable
-              key={t.key}
-              onPress={() => { void Haptics.selectionAsync(); setTier(t.key); }}
+              key={option.key}
+              onPress={() => { void Haptics.selectionAsync(); setTier(option.key); }}
               style={[
                 s.tierCard,
-                { backgroundColor: colors.card, borderColor: active ? t.color : 'transparent' },
+                { backgroundColor: colors.card, borderColor: active ? option.color : 'transparent' },
               ]}
             >
-              <View style={[s.radio, { borderColor: active ? t.color : colors.muted }]}>
-                {active && <View style={[s.radioFill, { backgroundColor: t.color }]} />}
+              <View style={[s.radio, { borderColor: active ? option.color : colors.muted }]}>
+                {active && <View style={[s.radioFill, { backgroundColor: option.color }]} />}
               </View>
-              <Text style={[s.tierName, { color: colors.text }]}>{t.name}</Text>
-              <Text style={[s.tierTagline, { color: colors.muted }]}>{t.tagline}</Text>
+              <Text style={[s.tierName, { color: colors.text }]}>{option.name}</Text>
+              <Text style={[s.tierTagline, { color: colors.muted }]}>{t('store.tierAllowance', {
+                messages: t('store.messageCount', { count: allowance.messages }),
+                minutes: t('store.minuteCount', { count: allowance.minutes }),
+              })}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      <SegmentedControl options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+      <SegmentedControl options={periodOptions} value={period} onChange={setPeriod} />
 
       <AppCard>
         <View style={s.priceSection}>
           <Text style={[s.priceBig, { color: colors.text }]}>
-            {priceLabel(prices.data, selectedProduct.productId, selectedProduct.listPrice)}
-          </Text>
-          <Text style={[s.pricePeriod, { color: colors.muted }]}>
-            /{period === 'monthly' ? 'mj' : 'god'}
+            {t(billPeriod, { price: selectedPrice })}
           </Text>
         </View>
-        {monthlyEquiv && (
+        {showListSavings && (
           <Text style={[s.monthlyEquiv, { color: colors.green }]}>
-            ≈ {monthlyEquiv} — uštedi {Math.round((1 - selectedProduct.listPrice / 12 / SUBSCRIPTION_PRODUCTS.find(p => p.tier === tier && p.period === 'monthly')!.listPrice) * 100)}%
+            {t('store.saving', {
+              price: t('store.perMonth', { price: new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(selectedProduct.listPrice / 12) }),
+              percent: new Intl.NumberFormat(locale, { style: 'percent' }).format(1 - selectedProduct.listPrice / (12 * monthlyProduct.listPrice)),
+            })}
           </Text>
         )}
       </AppCard>
 
       <AppCard>
         <Text style={[s.featuresTitle, { color: colors.text }]}>
-          {tier === 'pro' ? 'Pro' : 'Basic'} plan uključuje
+          {t('store.features', { plan: tier === 'pro' ? 'Pro' : 'Basic' })}
         </Text>
-        {FEATURES.filter(f => f.tier === tier).map((f, i) => {
-          const Icon = f.icon;
-          const tierConfig = TIERS.find(t => t.key === tier)!;
-          return (
-            <View key={i} style={s.featureRow}>
-              <Check size={16} color={tierConfig.color} />
-              <Text style={[s.featureText, { color: colors.text }]}>{f.label}</Text>
-            </View>
-          );
-        })}
+        {features.map(feature => (
+          <View key={feature} style={s.featureRow}>
+            <Check size={16} color={TIERS.find(option => option.key === tier)!.color} />
+            <Text style={[s.featureText, { color: colors.text }]}>{feature}</Text>
+          </View>
+        ))}
       </AppCard>
       <Text style={[s.renewal, { color: colors.muted }]}>{t('legal.renewal')}</Text>
     </PurchaseScreen>
@@ -179,7 +179,6 @@ const s = StyleSheet.create({
   tierTagline: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
   priceSection: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center' },
   priceBig: { fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
-  pricePeriod: { fontSize: 15, fontWeight: '600', marginLeft: 2 },
   monthlyEquiv: { fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 4 },
   featuresTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
