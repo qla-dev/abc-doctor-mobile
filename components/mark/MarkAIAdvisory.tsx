@@ -2,10 +2,14 @@ import { StyleSheet, Text } from 'react-native';
 import { useLanguage } from '@/context/LanguageContext';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export function MarkAIAdvisory() {
+export function MarkAIAdvisory({ explainMaterials = false }: { explainMaterials?: boolean }) {
   const { t } = useLanguage();
   const { colors } = useTheme();
-  return <Text style={[styles.text, { color: colors.secondaryText }]}>{t('ai.advisory')}</Text>;
+  return (
+    <Text style={[styles.text, { color: colors.secondaryText }]}>
+      {explainMaterials && `${t('ai.materials')}\n\n`}{t('ai.advisory')}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({

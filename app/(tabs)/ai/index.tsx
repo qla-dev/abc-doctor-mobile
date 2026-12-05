@@ -238,7 +238,7 @@ export default function AiScreen() {
               ) : null}
             </>
           ) : null}
-          <MarkAIAdvisory />
+          <MarkAIAdvisory explainMaterials />
         </View>
       </ScrollView>
     </View>
