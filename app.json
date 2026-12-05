@@ -25,7 +25,7 @@
           "group.abc.qla.dev"
         ]
       },
-      "buildNumber": "12",
+      "buildNumber": "14",
       "bitcode": false
     },
     "android": {
@@ -129,7 +129,9 @@
         {
           "color": "#007AFF",
           "defaultChannel": "reviews",
-          "sounds": ["./assets/audio/study_reminder.wav"]
+          "sounds": [
+            "./assets/audio/study_reminder.wav"
+          ]
         }
       ],
       [

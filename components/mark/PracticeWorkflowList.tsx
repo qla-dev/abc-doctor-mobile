@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { ClipboardList, HeartPulse, Microscope, Play, Search, Shuffle, Stethoscope, Syringe } from 'lucide-react-native';
+import { ClipboardList, HeartPulse, Layers, Microscope, Play, Search, Shuffle, Stethoscope, Syringe } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
@@ -26,6 +26,7 @@ export function PracticeWorkflowList() {
   const Footer = glass ? BottomScrollEdge : View;
   const g = createGlobalStyles(colors);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [scenarioCounts, setScenarioCounts] = useState<ReadonlyMap<number, number>>(() => new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -33,13 +34,22 @@ export function PracticeWorkflowList() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
+    const abort = new AbortController();
     setLoading(true);
     setError('');
     void Practice.workflows().then(
-      result => { if (active) setWorkflows(result); },
+      result => {
+        if (!active) return;
+        setWorkflows(result);
+        if (result.length) {
+          void Practice.scenarioCounts(result, abort.signal)
+            .then(counts => { if (active) setScenarioCounts(counts); })
+            .catch(() => {});
+        }
+      },
       failure => { if (active) setError((failure as Error).message); },
     ).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; abort.abort(); };
   }, [retry]));
 
   const tints = [colors.indigo, colors.cyan, colors.orange, colors.blue, colors.red, colors.green];
@@ -64,12 +74,15 @@ export function PracticeWorkflowList() {
           {workflows.map((workflow, index) => {
             const Icon = ICONS[index % ICONS.length];
             const tint = tints[index % tints.length];
+            const name = catalogTextByValue(t, 'practiceWorkflowNames', workflow.name);
+            const count = scenarioCounts.get(workflow.id);
+            const countLabel = count === undefined ? undefined : t('practice.scenarioCount', { count });
 
             return (
               <Pressable
                 key={workflow.id}
                 accessibilityRole="button"
-                accessibilityLabel={catalogTextByValue(t, 'practiceWorkflowNames', workflow.name)}
+                accessibilityLabel={countLabel ? `${name}, ${countLabel}` : name}
                 accessibilityHint={catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose)}
                 onPress={() => {
                   void Haptics.selectionAsync();
@@ -79,11 +92,19 @@ export function PracticeWorkflowList() {
               >
                 <View style={styles.cardTop} pointerEvents="none">
                   <View style={styles.icon}><Icon size={46} color={tint} /></View>
-                  <View style={[styles.play, { backgroundColor: tint }]}>
-                    <Play size={20} color={colors.card} fill={colors.card} />
+                  <View style={styles.cardActions}>
+                    {countLabel && (
+                      <View style={[styles.scenarioCount, { backgroundColor: colors.card + '99' }]}>
+                        <Layers size={13} color={tint} />
+                        <Text style={[styles.scenarioLabel, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>{countLabel}</Text>
+                      </View>
+                    )}
+                    <View style={[styles.play, { backgroundColor: tint }]}>
+                      <Play size={20} color={colors.card} fill={colors.card} />
+                    </View>
                   </View>
                 </View>
-                <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{catalogTextByValue(t, 'practiceWorkflowNames', workflow.name)}</Text>
+                <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{name}</Text>
                 {workflow.purpose ? (
                   <View style={[styles.description, { backgroundColor: colors.card + '99' }]}>
                     <Text style={[styles.purpose, { color: colors.secondaryText }]}>{catalogTextByValue(t, 'practiceWorkflowPurposes', workflow.purpose)}</Text>
@@ -146,7 +167,10 @@ function WorkflowCardSkeletons() {
 const styles = StyleSheet.create({
   list: { gap: 12 },
   card: { borderRadius: 24, padding: 16, gap: 12 },
-  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
+  cardActions: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: 8 },
+  scenarioCount: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
+  scenarioLabel: { flexShrink: 1, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   icon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 24, fontWeight: '700' },

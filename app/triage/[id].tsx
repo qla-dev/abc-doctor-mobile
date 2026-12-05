@@ -2,12 +2,16 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ClipboardList, Info, Sparkles, TriangleAlert } from 'lucide-react-native';
+import { ChevronRight, CircleHelp, Sparkles, TriangleAlert } from 'lucide-react-native';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
 import { Badge } from '@/components/common/Badge';
+import { BottomScrollEdge, BottomScrollEdgeProvider, useBottomScrollEdgeRef } from '@/components/common/BottomScrollEdge';
+import { List } from '@/components/common/List';
+import { SettingsRow } from '@/components/common/Rows';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { TriageScenarioIcon } from '@/components/common/TriageScenarioIcon';
+import { MarkAIAdvisory } from '@/components/mark/MarkAIAdvisory';
 import { StackHeaderScrollView } from '@/components/navigation/StackScreenHeader';
 import { useLanguage } from '@/context/LanguageContext';
 import { useTriageScenarios } from '@/hooks/useTriageScenarios';
@@ -16,10 +20,16 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { createGlobalStyles } from '@/theme/styles';
 
 export default function TriageScenarioScreen() {
+  return <BottomScrollEdgeProvider><TriageScenarioDetail /></BottomScrollEdgeProvider>;
+}
+
+function TriageScenarioDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLanguage();
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
+  const scrollEdgeRef = useBottomScrollEdgeRef();
+  const [footerHeight, setFooterHeight] = useState(0);
   const g = createGlobalStyles(colors);
   const catalog = useTriageScenarios();
   const scenario = catalog.data?.find(item => item.id === id);
@@ -29,7 +39,7 @@ export default function TriageScenarioScreen() {
   const focusSession = useRef(0);
   useFocusEffect(useCallback(() => () => { focusSession.current++; }, []));
 
-  const startPractice = async () => {
+  const startPractice = async (question?: string) => {
     if (!scenario || startingRef.current) return;
     const session = focusSession.current;
     startingRef.current = true;
@@ -38,8 +48,12 @@ export default function TriageScenarioScreen() {
     try {
       const thread = await Mark.startConversation('study_buddy', 'text', scenario.complaintName.slice(0, 120));
       if (session !== focusSession.current) return;
-      const seed = t('triage.practicePrompt', { complaint: scenario.complaintName, description: scenario.description });
-      router.push({ pathname: '/mark', params: { conversationId: String(thread.id), seed } });
+      const seed = t(question ? 'triage.practiceQuestionPrompt' : 'triage.practicePrompt', {
+        complaint: scenario.complaintName,
+        description: scenario.description,
+        question,
+      });
+      router.push({ pathname: '/mark', params: { conversationId: String(thread.id), seed, triage: '1' } });
     } catch (failure) {
       if (session === focusSession.current) setError(failure instanceof Error ? failure.message : t('triage.practiceFailed'));
     } finally {
@@ -51,7 +65,12 @@ export default function TriageScenarioScreen() {
   return (
     <View style={g.screen}>
       <Stack.Screen options={{ title: t('triage.title') }} />
-      <StackHeaderScrollView style={g.screen} contentContainerStyle={g.headerScrollContent} contentInset={scenario ? { bottom: 0 } : undefined}>
+      <StackHeaderScrollView
+        ref={scrollEdgeRef}
+        style={g.screen}
+        contentContainerStyle={[g.headerScrollContent, scenario && { paddingBottom: footerHeight + 12 }]}
+        contentInset={scenario ? { bottom: 0 } : undefined}
+      >
         {scenario ? (
           <>
             <View style={[styles.hero, { backgroundColor: colors.blue + '12', borderColor: colors.blue + '28' }]}>
@@ -78,6 +97,25 @@ export default function TriageScenarioScreen() {
               </>
             ) : null}
 
+            {scenario.basicQuestions.length > 0 && (
+              <>
+                <SectionHeader title={t('triage.basicQuestions')} />
+                <List>
+                  {scenario.basicQuestions.map((question, index) => (
+                    <SettingsRow
+                      key={question.id}
+                      label={question.question}
+                      leading={<CircleHelp size={18} color={colors.blue} />}
+                      tileStyle={{ backgroundColor: colors.blue + '18' }}
+                      trailing={<ChevronRight size={16} color={colors.muted} />}
+                      onPress={() => void startPractice(question.question)}
+                      last={index === scenario.basicQuestions.length - 1}
+                    />
+                  ))}
+                </List>
+              </>
+            )}
+
             {scenario.redFlags.length > 0 && (
               <>
                 <SectionHeader title={t('triage.redFlags')} />
@@ -95,26 +133,7 @@ export default function TriageScenarioScreen() {
               </>
             )}
 
-            {scenario.basicQuestions.length > 0 && (
-              <>
-                <SectionHeader title={t('triage.basicQuestions')} />
-                <AppCard>
-                  {scenario.basicQuestions.map((question, index) => (
-                    <View key={question.id} style={[styles.prompt, index > 0 && {
-                      borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.separator,
-                    }]}>
-                      <ClipboardList size={17} color={colors.blue} />
-                      <Text style={[styles.body, styles.grow, { color: colors.text }]}>{question.question}</Text>
-                    </View>
-                  ))}
-                </AppCard>
-              </>
-            )}
-
-            <View style={styles.disclaimer}>
-              <Info size={16} color={colors.muted} />
-              <Text style={[g.subtitle, styles.grow]}>{t('triage.educational')}</Text>
-            </View>
+            <MarkAIAdvisory />
           </>
         ) : catalog.isFetching ? (
           <ActivityIndicator color={colors.blue} />
@@ -128,7 +147,11 @@ export default function TriageScenarioScreen() {
         )}
       </StackHeaderScrollView>
       {scenario && (
-        <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12), borderColor: colors.separator }]}>
+        <BottomScrollEdge
+          pointerEvents="box-none"
+          style={[styles.footer, { paddingBottom: Math.max(bottom, 12) + 5 }]}
+          onLayout={event => setFooterHeight(event.nativeEvent.layout.height)}
+        >
           {error && <Text accessibilityRole="alert" style={{ color: colors.red }}>{error}</Text>}
           <AppButton
             label={t('triage.practice')}
@@ -137,7 +160,7 @@ export default function TriageScenarioScreen() {
             onPress={() => void startPractice()}
             full glass rounded
           />
-        </View>
+        </BottomScrollEdge>
       )}
     </View>
   );
@@ -152,7 +175,5 @@ const styles = StyleSheet.create({
   flags: { gap: 8 },
   flag: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 13, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   question: { fontSize: 15, lineHeight: 20, fontWeight: '700', marginBottom: 3 },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  disclaimer: { flexDirection: 'row', gap: 8, padding: 6 },
-  footer: { paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, gap: 8 },
 });

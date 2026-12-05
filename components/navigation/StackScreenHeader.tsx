@@ -1,5 +1,5 @@
-import { useContext, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, type ScrollViewProps } from 'react-native';
+import { useContext, type ComponentProps, type ReactNode } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import { Stack, type NativeStackHeaderItem } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,7 +43,7 @@ export function StackScreenHeader({ title, left, right }: { title: string; left:
   }} />;
 }
 
-export function StackHeaderScrollView({ contentContainerStyle, contentInset, scrollIndicatorInsets, ...props }: ScrollViewProps) {
+export function StackHeaderScrollView({ contentContainerStyle, contentInset, scrollIndicatorInsets, ...props }: ComponentProps<typeof ScrollView>) {
   const glass = useNativeIOSHeadersActive();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const { bottom } = useSafeAreaInsets();

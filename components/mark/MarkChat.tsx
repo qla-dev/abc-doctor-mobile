@@ -5,6 +5,7 @@ import { caseTimerKey } from '@/lib/caseTimer';
 import { CaseTimer } from '@/components/mark/CaseTimer';
 import { CaseHintSheet } from '@/components/mark/CaseHintSheet';
 import { useVoiceNote } from '@/lib/voiceNote';
+import { isAutomaticPrompt, isLegacyTriagePrompt } from '@/lib/markPrompts';
 import {
   forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState,
   type ReactNode,
@@ -40,7 +41,7 @@ import {
 import { SymptomsSheet } from '@/components/mark/SymptomsSheet';
 import { PracticeSheet } from '@/components/mark/PracticeSheet';
 import { Practice } from '@/services/practice';
-import { MarkThinking, markReplyTypography } from '@/components/mark/MarkThinking';
+import { MarkThinking, markReplyTypography, triageThinkingMinimumMs } from '@/components/mark/MarkThinking';
 import { MarkQuizCard, readMarkQuiz } from '@/components/mark/MarkQuizCard';
 import { MarkComposerPill } from '@/components/mark/MarkComposerPill';
 import { studyKindFromContext, studyKindLabels, studySetTarget, testModeLabels, testPlanFromContext } from '@/lib/handbookStudy';
@@ -92,6 +93,7 @@ export type MarkChatProps = {
   autoVoice?: string;
   /** A question asked before the thread existed, delivered as its first turn. */
   seed?: string;
+  triage?: string;
   quiz?: string;
   generateNext?: string;
   /** An editable question brought in by a chat link. */
@@ -122,6 +124,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   conversationId,
   autoVoice,
   seed,
+  triage,
   quiz,
   generateNext,
   initialDraft = '',
@@ -312,7 +315,10 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         role: entry.payload.role === 'assistant' ? 'assistant' : 'user',
         modality: entry.path !== '/messages' || entry.payload.modality === 'voice' ? 'voice' : 'text',
         sent_at: new Date().toISOString(), pending: 'failed',
-        meta: { turn_id: entry.key, transcript: entry.path !== '/messages', item_id: entry.key, quiz_question: entry.payload.quiz_question === true },
+        meta: {
+          turn_id: entry.key, transcript: entry.path !== '/messages', item_id: entry.key,
+          quiz_question: entry.payload.quiz_question === true, automatic_prompt: entry.payload.automatic_prompt === true,
+        },
       })));
 
     } catch (e) {
@@ -384,7 +390,10 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     setPending(current => current.map(m => (m.id === bubble.id ? { ...m, pending: 'sending' } : m)));
     setBusy(true);
     try {
-      const { sent, reply, opening } = await Mark.send(bubble.conversation_id, bubble.body, bubble.modality, bubble.meta?.turn_id as string, quizQuestion);
+      const { sent, reply, opening } = await Mark.send(
+        bubble.conversation_id, bubble.body, bubble.modality, bubble.meta?.turn_id as string,
+        quizQuestion, bubble.meta?.automatic_prompt === true,
+      );
       setPending(current => current.filter(m => m.id !== bubble.id));
       if (threadId.current === bubble.conversation_id) {
         setMessages(current => merge(current, [...(opening ? [opening] : []), sent, reply]));
@@ -483,11 +492,13 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    * here because they are the same thing by the time they have words — the skill, the thread and
    * the answer do not care which one it was.
    */
-  const submit = useCallback((body: string, modality: Modality, quizQuestion = false) => {
+  const submit = useCallback((body: string, modality: Modality, quizQuestion = false, automaticPrompt = false) => {
     const accepts = modality === 'voice' ? canUseVoice : canType;
     if (!body || busy || quizSending.current || openingThread.current || calling || noMessages || !accepts || pending.some(item => item.pending !== 'local')) return false;
     if (conversation) {
-      void deliver(queue('user', body, modality, 'sending', conversation.id, quizQuestion ? { quiz_question: true } : null));
+      void deliver(queue('user', body, modality, 'sending', conversation.id, {
+        quiz_question: quizQuestion, automatic_prompt: automaticPrompt,
+      }));
 
       return true;
     }
@@ -526,23 +537,23 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const startOption = conversation ? conversationStorage.getString(caseStartOptionKey(conversation.id)) : undefined;
   const caseDifficulty = startOption === 'easy' || startOption === 'medium' || startOption === 'hard' ? startOption : undefined;
 
-  /**
-   * A question typed into the tab's search field before this thread existed. It is delivered
-   * once, as the first turn, the moment there is a thread to hold it.
-   */
   const seeded = useRef(false);
+  const startsTriage = Boolean(seed && (triage === '1' || isLegacyTriagePrompt(seed)));
+  const [triageIntroComplete, setTriageIntroComplete] = useState(false);
+  useEffect(() => {
+    if (!startsTriage) return;
+    setTriageIntroComplete(false);
+    const timer = setTimeout(() => setTriageIntroComplete(true), triageThinkingMinimumMs);
+    return () => clearTimeout(timer);
+  }, [conversationId, startsTriage]);
   useEffect(() => {
     if (!seed || seeded.current || !conversation) return;
-    if (quiz === '1') {
-      if (messages.some(message => message.meta?.quiz_question === true) || pending.some(message => message.meta?.quiz_question === true)) {
-        seeded.current = true;
-      } else if (canType && submit(seed, 'text', true)) {
-        seeded.current = true;
-      }
-      return;
+    const alreadySent = [...messages, ...pending].some(message => message.role === 'user' && (
+      message.body === seed || (quiz === '1' && message.meta?.quiz_question === true)
+    ));
+    if (alreadySent || (canType && submit(seed, 'text', quiz === '1', true))) {
+      seeded.current = true;
     }
-    seeded.current = true;
-    if (canType) submit(seed, 'text');
   }, [canType, conversation, messages, pending, quiz, seed, submit]);
 
   useImperativeHandle(handle, () => ({
@@ -590,8 +601,22 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    * snaps back when the typing takes over at one character. State then carries it to the end,
    * after the effect below has written the id into `seen`.
    */
-  /** What is on screen: everything stored, then everything still on its way. */
-  const thread = useMemo(() => [...messages, ...pending.filter(message => message.conversation_id === conversation?.id)], [messages, pending, conversation?.id]);
+  const thread = useMemo(() => {
+    const turns = [...messages, ...pending.filter(message => message.conversation_id === conversation?.id)];
+    const firstUserTurn = turns.find(message => message.role === 'user');
+    return turns.filter(message => !isAutomaticPrompt(message) && !(
+      message === firstUserTurn && (message.body === seed || isLegacyTriagePrompt(message.body))
+    ));
+  }, [messages, pending, conversation?.id, seed]);
+  const failedPrompt = pending.find(message => message.conversation_id === conversation?.id && message.pending === 'failed'
+    && !thread.includes(message));
+  const waitingForFirstReply = Boolean(conversation && !thread.length && !error && !failedPrompt && (
+    busy || (seed && !seeded.current && !noMessages && canType)
+  ));
+  const showTriageThinking = startsTriage && !error && !failedPrompt && (!noMessages || seeded.current) && (
+    !triageIntroComplete || !conversation || (!seeded.current && canType) ||
+    pending.some(message => message.conversation_id === conversation.id && message.body === seed && message.pending === 'sending')
+  );
 
   const latest = messages[messages.length - 1];
   const generatedItems = messages.filter(message => message.role === 'assistant' && readMarkQuiz(message.meta?.quiz));
@@ -608,7 +633,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const continuedStudy = useRef(false);
   useEffect(() => {
     if (generateNext !== '1' || continuedStudy.current || studyFinished || !latestQuiz || !studyLabel) return;
-    if (submit(nextStudyLabel, 'text', true)) continuedStudy.current = true;
+    if (submit(nextStudyLabel, 'text', true, true)) continuedStudy.current = true;
   }, [generateNext, latestQuiz, nextStudyLabel, studyFinished, studyLabel, submit]);
   const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !seen.current.has(latest.id) ? latest.id : null;
   const typing = landing ?? typingId;
@@ -640,22 +665,9 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const styles = StyleSheet.create({
     error: { color: colors.red, fontSize: 13.5 },
     empty: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-    // Claude's shape on a phone: a softer corner, tighter than a card, and never wider than it
-    // needs to be.
     bubble: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, maxWidth: '85%' },
     mine: { alignSelf: 'flex-end', backgroundColor: colors.blue },
-    /**
-     * His answers are not bubbles. Lena's web chat draws exactly this line: what you said is a
-     * bubble, because a bubble is a thing you handed over, and what she answers is the page —
-     * full width, no fill, no padding of its own.
-     *
-     * It is not only a look. An answer can run to a paragraph or a list of steps, and a bubble
-     * capped at 85% of the screen turns that into a narrow column with a coloured margin down
-     * one side, which is the shape of a chat message and not the shape of something to read.
-     */
     answer: { alignSelf: 'stretch', maxWidth: '100%' },
-    /** Without a bubble the only thing separating a turn from the answer to it is air. */
-    turn: { marginTop: 6 },
     aside: {
       alignSelf: 'center', maxWidth: '94%', backgroundColor: 'transparent',
       borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator,
@@ -664,7 +676,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     sending: { opacity: 0.55 },
     failed: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.red },
     unsent: { color: colors.red, fontSize: 11, fontWeight: '700', marginTop: 4 },
-    mineText: { color: '#FFFFFF', fontSize: 17 },
+    mineText: { color: '#FFFFFF', ...markReplyTypography },
     // A line with the width of the screen behind it can afford the size a bubble could not.
     hisText: { color: colors.text, ...markReplyTypography },
   });
@@ -701,19 +713,19 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         contentContainerStyle={[{
           padding: 20, paddingBottom: barHeight + insets.bottom + 12,
           gap: 22, width: '100%', maxWidth: 860, alignSelf: 'center',
-        }, loadingConversation && { flexGrow: 1, justifyContent: 'center' }]}
+        }, loadingConversation && !showTriageThinking && { flexGrow: 1, justifyContent: 'center' }]}
       >
         {error && !composer ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
         {/* Before there is a thread: whatever the host puts here, or a wait if one is coming. */}
-        {!conversation && !error ? (empty ?? (loadingConversation ? <ActivityIndicator color={colors.blue} /> : null)) : null}
+        {!conversation && !error && !showTriageThinking ? (empty ?? (loadingConversation ? <ActivityIndicator color={colors.blue} /> : null)) : null}
 
-        {conversation ? (
+        {conversation && !showTriageThinking ? (
           <>
-            {thread.length === 0 ? (
+            {thread.length === 0 && !seed && !waitingForFirstReply && !failedPrompt ? (
               <TypingText text={intro} style={styles.empty} />
             ) : null}
-            {thread.map((message, index) => {
+            {thread.map(message => {
               const card = message.role === 'assistant' ? readMarkQuiz(message.meta?.quiz) : null;
               if (card) {
                 const isLatest = message.id === latestQuiz?.id;
@@ -739,8 +751,6 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
               // A finding is not a turn. It is what you saw, so it sits down the middle.
               const aside = message.role === 'system';
               const state = 'pending' in message ? message.pending : null;
-              const before = thread[index - 1];
-              const startsTurn = mine && before && before.role !== 'user';
 
               return (
                 <Pressable
@@ -751,7 +761,6 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
                   style={[
                     aside || mine ? styles.bubble : styles.answer,
                     aside ? styles.aside : mine ? styles.mine : null,
-                    startsTurn ? styles.turn : null,
                     state === 'sending' ? styles.sending : null,
                     state === 'failed' ? styles.failed : null,
                   ]}
@@ -774,6 +783,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
                 </Pressable>
               );
             })}
+            {failedPrompt && <AppButton label={t('common.retry')} tone="secondary" onPress={() => retry(failedPrompt)} />}
           </>
         ) : null}
 
@@ -783,7 +793,9 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
             Not during a call. On the line there is nothing to wait for — he answers out loud as
             you speak, and a line saying he is thinking would be describing the silence between
             two people talking. */}
-        {(busy || starting) && !calling ? <MarkThinking skill={activeSkill ? skillName(t, activeSkill) : undefined} /> : null}
+        {(busy || starting || waitingForFirstReply || showTriageThinking) && !calling ? (
+          <MarkThinking triage={showTriageThinking} skill={activeSkill ? skillName(t, activeSkill) : undefined} />
+        ) : null}
 
       </KeyboardChatScrollView>
 

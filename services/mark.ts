@@ -1,6 +1,7 @@
 import { enqueue, deliverEntry, flushOutbox, readOutbox } from '@/lib/conversationOutbox';
 import { randomUUID } from 'expo-crypto';
 import { apiRequest } from '@/lib/api';
+import { rememberAutomaticPrompt } from '@/lib/markPrompts';
 import { studyKindFromContext, studySetTarget, testPlanFromContext, type StudyKind } from '@/lib/handbookStudy';
 import { randomAgeBand, type CaseSetup } from '@/lib/caseGenerator';
 import type { PatientCase } from '@/types';
@@ -158,9 +159,14 @@ export const Mark = {
    * One turn in, one turn back — the API returns both, so nothing here has to poll to find out
    * when Mark has answered.
    */
-  send: (conversationId: number, body: string, modality: Modality = 'text', turnId = randomUUID(), quizQuestion = false) => {
+  send: (conversationId: number, body: string, modality: Modality = 'text', turnId = randomUUID(), quizQuestion = false, automaticPrompt = false) => {
     const mode = modality === 'voice' ? 'speech_text' : 'text_text';
-    const entry = { key: turnId, conversation_id: conversationId, path: '/messages', payload: { conversation_id: conversationId, body, modality, mode, client_turn_id: turnId, ...(quizQuestion ? { quiz_question: true } : {}) } };
+    if (automaticPrompt) rememberAutomaticPrompt(turnId);
+    const entry = { key: turnId, conversation_id: conversationId, path: '/messages', payload: {
+      conversation_id: conversationId, body, modality, mode, client_turn_id: turnId,
+      ...(quizQuestion ? { quiz_question: true } : {}),
+      ...(automaticPrompt ? { automatic_prompt: true } : {}),
+    } };
     enqueue(entry);
     return deliverEntry<{ sent: MarkMessage; reply: MarkMessage; opening?: MarkMessage | null }>(entry);
   },

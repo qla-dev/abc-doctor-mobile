@@ -31,7 +31,26 @@ export type Attempt = {
 };
 export const Practice = {
   workflows: () => apiRequest<Workflow[]>("/practice/workflows"),
-  scenarios: (workflowId?: number) => apiRequest<PracticeScenario[]>(`/practice/scenarios${workflowId ? `?workflow_id=${workflowId}` : ''}`),
+  scenarios: (workflowId?: number, signal?: AbortSignal) => apiRequest<PracticeScenario[]>(
+    `/practice/scenarios${workflowId ? `?workflow_id=${workflowId}` : ''}`, { signal },
+  ),
+  scenarioCounts: async (workflows: Workflow[], signal?: AbortSignal) => {
+    const scenarios = await Practice.scenarios(undefined, signal);
+    const counts = new Map<number, number>();
+    const workflowsByName = Map.groupBy(workflows, workflow => workflow.name);
+    const scenariosByName = Map.groupBy(scenarios, scenario => scenario.workflow_name);
+
+    // The bulk list identifies parent workflows by name. Resolve duplicate names by ID.
+    const ambiguous = workflows.filter(workflow => {
+      if (workflowsByName.get(workflow.name)?.length !== 1) return true;
+      counts.set(workflow.id, scenariosByName.get(workflow.name)?.length ?? 0);
+      return false;
+    });
+    await Promise.allSettled(ambiguous.map(async workflow => {
+      counts.set(workflow.id, (await Practice.scenarios(workflow.id, signal)).length);
+    }));
+    return counts;
+  },
   preferences: (disabled: number[]) =>
     apiRequest("/practice/preferences", {
       method: "PUT",

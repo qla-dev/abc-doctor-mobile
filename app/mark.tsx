@@ -11,6 +11,7 @@ export default function MarkScreen() {
     conversationId?: string;
     autoVoice?: string;
     seed?: string;
+    triage?: string;
     quiz?: string;
     generateNext?: string;
   }>();

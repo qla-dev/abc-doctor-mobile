@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MarkAIAdvisory } from '@/components/mark/MarkAIAdvisory';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { FallbackTabHeader, useTabBarClearance } from '@/components/common/TabHeader';
 import { useScreenHeader } from '@/hooks/useScreenHeader';
@@ -129,7 +130,6 @@ export default function AiScreen() {
     skillDesc: { color: colors.muted, fontSize: 12.5, marginTop: 2 },
     skillError: { color: colors.red, fontSize: 13.5 },
     modeIcons: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-    advisory: { color: colors.secondaryText, fontSize: 13, lineHeight: 19, paddingVertical: 4, textAlign: 'center' },
   });
   const practiceModes = (
     <View style={styles.modeIcons}>
@@ -238,7 +238,7 @@ export default function AiScreen() {
               ) : null}
             </>
           ) : null}
-          <Text style={styles.advisory}>{t('ai.advisory')}</Text>
+          <MarkAIAdvisory />
         </View>
       </ScrollView>
     </View>

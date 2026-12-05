@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { BrainCircuit } from 'lucide-react-native';
+import { BrainCircuit, HeartPulse } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -22,8 +22,10 @@ const LINE_HEIGHT = markReplyTypography.lineHeight;
 const PHRASE_MS = 7000;
 const FIRST_MS = 1500;
 const SKILL_MS = 5000;
+export const triageThinkingMinimumMs = FIRST_MS + 700;
 
-function SkillIcon({ sweep, muted, foreground }: {
+function ThinkingIcon({ icon: Icon, sweep, muted, foreground }: {
+  icon: typeof BrainCircuit;
   sweep: SharedValue<number>;
   muted: string;
   foreground: string;
@@ -33,9 +35,9 @@ function SkillIcon({ sweep, muted, foreground }: {
   }));
   return (
     <View style={{ width: ICON_SIZE, height: LINE_HEIGHT, marginRight: 6, justifyContent: 'center' }}>
-      <BrainCircuit size={ICON_SIZE} color={muted} />
+      <Icon size={ICON_SIZE} color={muted} />
       <Animated.View style={[{ position: 'absolute', top: (LINE_HEIGHT - ICON_SIZE) / 2 }, lit]}>
-        <BrainCircuit size={ICON_SIZE} color={foreground} />
+        <Icon size={ICON_SIZE} color={foreground} />
       </Animated.View>
     </View>
   );
@@ -66,10 +68,11 @@ function Letter({ letter, index, length, sweep, muted, foreground }: {
   );
 }
 
-type Phase = { key: string; text: string; skill: boolean };
+type Phase = { key: string; text: string; icon?: typeof BrainCircuit };
 
-export function MarkThinking({ skill }: {
+export function MarkThinking({ skill, triage = false }: {
   skill?: string | null;
+  triage?: boolean;
 }) {
   const { colors } = useTheme();
   const { t } = useLanguage();
@@ -86,17 +89,19 @@ export function MarkThinking({ skill }: {
 
   const phase = useMemo((): Phase => {
     const elapsed = now - started.current;
-    if (elapsed < FIRST_MS) return { key: 'first', text: phrases[0], skill: false };
+    if (elapsed < FIRST_MS) return { key: 'first', text: phrases[0] };
+    if (triage) return { key: 'triage', text: t('triage.starting'), icon: HeartPulse };
     if (skill && elapsed < FIRST_MS + SKILL_MS) {
-      return { key: 'skill', text: `${t('ai.usingSkill')} ${skill}`, skill: true };
+      return { key: 'skill', text: `${t('ai.usingSkill')} ${skill}`, icon: BrainCircuit };
     }
     const since = elapsed - FIRST_MS - (skill ? SKILL_MS : 0);
     const index = 1 + Math.floor(since / PHRASE_MS) % Math.max(1, phrases.length - 1);
-    return { key: 'phrase-' + index, text: phrases[index], skill: false };
-  }, [now, phrases, skill, t]);
+    return { key: 'phrase-' + index, text: phrases[index] };
+  }, [now, phrases, skill, t, triage]);
 
   useEffect(() => {
     const elapsed = Date.now() - started.current;
+    if (triage && now - started.current >= FIRST_MS) return;
     const until = elapsed < FIRST_MS
       ? FIRST_MS - elapsed
       : skill && elapsed < FIRST_MS + SKILL_MS
@@ -104,7 +109,7 @@ export function MarkThinking({ skill }: {
         : PHRASE_MS - ((elapsed - FIRST_MS - (skill ? SKILL_MS : 0)) % PHRASE_MS);
     const timer = setTimeout(() => setNow(Date.now()), Math.max(16, until) + 16);
     return () => clearTimeout(timer);
-  }, [now, skill]);
+  }, [now, skill, triage]);
 
   const sweep = useSharedValue(-0.3);
   useEffect(() => {
@@ -132,8 +137,8 @@ export function MarkThinking({ skill }: {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {phase.skill ? (
-          <SkillIcon sweep={sweep} muted={muted} foreground={foreground} />
+        {phase.icon ? (
+          <ThinkingIcon icon={phase.icon} sweep={sweep} muted={muted} foreground={foreground} />
         ) : null}
         {letters.map((letter, index) => (
           <Letter
