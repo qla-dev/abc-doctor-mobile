@@ -38,6 +38,14 @@ test('shipped locales cover the same messages, required plural forms and interpo
   }
 });
 
+test('each quiz format subtitle has two nonempty lines in every shipped language', () => {
+  for (const [code, catalog] of Object.entries(copy)) {
+    for (const key of ['flashcardsHint', 'multipleChoiceHint', 'trueFalseHint', 'openQuestionHint']) {
+      assert.match(catalog['quiz.' + key], /^[^\n]*\S[^\n]*\n[^\n]*\S[^\n]*$/, code + ' ' + key);
+    }
+  }
+});
+
 test('earlier challenge dates retain the calendar day and use the selected language', () => {
   assert.equal(formatCalendarDate('2026-12-04', localeFor('bs')), '4. decembar 2026.');
   assert.equal(formatCalendarDate('2026-12-04', localeFor('en')), 'December 4, 2026');

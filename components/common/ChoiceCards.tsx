@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { ScrollView as GestureScrollView } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -38,7 +38,8 @@ export function ChoiceCards<T extends string>({ options, value, getChecked, onCh
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const HorizontalScrollView = inBottomSheet ? GestureScrollView : ScrollView;
-  const cardWidth = singleLineLabels ? 160 : 132;
+  const { fontScale } = useWindowDimensions();
+  const cardWidth = singleLineLabels ? 160 * Math.max(1, fontScale) : 132;
   const snapping = useHorizontalSnap(cardWidth + CARD_GAP, horizontalPadding, snap);
   const scroller = useRef<Pick<ScrollViewInstance, 'scrollTo'> | null>(null);
 
@@ -80,7 +81,7 @@ export function ChoiceCards<T extends string>({ options, value, getChecked, onCh
         accessibilityRole={getChecked ? 'checkbox' : 'radio'}
         accessibilityState={{ checked: selected }}
         accessibilityLabel={option.label}
-        accessibilityHint={option.hint}
+        accessibilityHint={option.hint?.replace(/\n/g, ' ')}
         style={({ pressed }) => [
           styles.card,
           selected && { borderColor: tint, backgroundColor: tint + '1A' },
