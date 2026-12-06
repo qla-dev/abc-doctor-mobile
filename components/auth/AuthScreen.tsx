@@ -8,6 +8,8 @@ import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import Reanimated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { AppleIcon, GoogleIcon } from '@/components/auth/SocialIcons';
@@ -54,6 +56,13 @@ export function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signingInEmail, setSigningInEmail] = useState(false);
+  const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
+  const providerFooterHeight = useSharedValue(0);
+  const providerFooterStyle = useAnimatedStyle(() => ({
+    height: providerFooterHeight.value > 0
+      ? Math.max(0, providerFooterHeight.value - Math.abs(keyboardHeight.value))
+      : undefined,
+  }));
   const processedGoogleToken = useRef<string | null>(null);
   const passwordRef = useRef<any>(null);
   const transitionX = useRef(new Animated.Value(width)).current;
@@ -233,7 +242,7 @@ export function AuthScreen() {
             </View>
           </View>
 
-          <View style={[a.sheet, { backgroundColor: colors.card, paddingBottom: insets.bottom + 13 }]}>
+          <View style={[a.sheet, { backgroundColor: colors.card, paddingBottom: 0 }]}>
             <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', textAlign: 'center' }}>
               {t('auth.emailSignIn')}
             </Text>
@@ -272,15 +281,25 @@ export function AuthScreen() {
               onPress={() => void handleEmailLogin()}
               full
             />
-            <View style={a.divider}>
-              <View style={[a.dividerLine, { backgroundColor: colors.separator }]} />
-              <Text style={[a.dividerLabel, { color: colors.muted }]}>{t('auth.orContinueWith')}</Text>
-              <View style={[a.dividerLine, { backgroundColor: colors.separator }]} />
-            </View>
-            <View style={a.providerRow}>
-              {providers.map(provider => <View key={provider} style={a.providerCell}>
-                {providerButton(provider, 'secondary', true)}
-              </View>)}
+            <View>
+              <View style={a.divider}>
+                <View style={[a.dividerLine, { backgroundColor: colors.separator }]} />
+                <Text style={[a.dividerLabel, { color: colors.muted }]}>{t('auth.orContinueWith')}</Text>
+                <View style={[a.dividerLine, { backgroundColor: colors.separator }]} />
+              </View>
+              {/* Let the keyboard cover the providers before it starts moving the email controls. */}
+              <Reanimated.View style={[a.providerFooter, providerFooterStyle]}>
+                <View
+                  onLayout={event => { providerFooterHeight.value = event.nativeEvent.layout.height; }}
+                  style={[a.providerFooterContent, { paddingBottom: insets.bottom + 13 }]}
+                >
+                  <View style={a.providerRow}>
+                    {providers.map(provider => <View key={provider} style={a.providerCell}>
+                      {providerButton(provider, 'secondary', true)}
+                    </View>)}
+                  </View>
+                </View>
+              </Reanimated.View>
             </View>
           </View>
         </ScrollView>
@@ -377,6 +396,8 @@ const a = StyleSheet.create({
   dividerLabel: { fontSize: 11, fontWeight: '600' },
   providerRow: { flexDirection: 'row', gap: 10 },
   providerCell: { flex: 1 },
+  providerFooter: { overflow: 'hidden' },
+  providerFooterContent: { flexShrink: 0, paddingTop: 11 },
   consentRow: { minHeight: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   consentText: { color: '#8C93A3', textAlign: 'center', fontSize: 10, lineHeight: 15 },
   consentLink: { fontWeight: '800' },
