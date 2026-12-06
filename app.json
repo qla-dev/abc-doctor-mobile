@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "abc.qla.dev",
       "userInterfaceStyle": "automatic",
       "usesAppleSignIn": true,
@@ -22,7 +22,7 @@
           "group.abc.qla.dev"
         ]
       },
-      "buildNumber": "16",
+      "buildNumber": "18",
       "bitcode": false
     },
     "android": {
