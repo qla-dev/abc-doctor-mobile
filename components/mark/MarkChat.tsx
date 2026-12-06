@@ -48,7 +48,7 @@ import { studyKindFromContext, studyKindLabels, studySetTarget, testModeLabels, 
 import { SkillSheet } from '@/components/mark/SkillSheet';
 import { MarkHistorySheet } from '@/components/mark/MarkHistorySheet';
 import { ApiError } from '@/lib/api';
-import { usePurchaseState } from '@/hooks/usePurchases';
+import { useInvalidatePurchaseState, usePurchaseState } from '@/hooks/usePurchases';
 import { CreditLimitNotice } from '@/components/mark/CreditLimitNotice';
 import {
   introFor, Mark,
@@ -137,6 +137,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const { t, language } = useLanguage();
   const g = createGlobalStyles(colors);
   const { data: purchaseState } = usePurchaseState();
+  const invalidatePurchaseState = useInvalidatePurchaseState();
   const noMessages = purchaseState != null && purchaseState.messages <= 0;
   const noVoice = purchaseState != null && purchaseState.voice_minutes <= 0;
   const creditLimit = noMessages && noVoice ? 'both' : noMessages ? 'messages' : noVoice ? 'voice' : null;
@@ -394,19 +395,21 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         bubble.conversation_id, bubble.body, bubble.modality, bubble.meta?.turn_id as string,
         quizQuestion, bubble.meta?.automatic_prompt === true,
       );
+      void invalidatePurchaseState();
       setPending(current => current.filter(m => m.id !== bubble.id));
       if (threadId.current === bubble.conversation_id) {
         setMessages(current => merge(current, [...(opening ? [opening] : []), sent, reply]));
       }
       setError(null);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 402) void invalidatePurchaseState();
       setError((e as ApiError).message);
       setPending(current => current.map(m => (m.id === bubble.id ? { ...m, pending: 'failed' } : m)));
     } finally {
       if (quizQuestion) quizSending.current = false;
       setBusy(false);
     }
-  }, []);
+  }, [invalidatePurchaseState]);
 
   /**
    * A call turn, stored behind the bubble that is already showing it. The words were spoken

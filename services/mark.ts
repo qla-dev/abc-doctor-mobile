@@ -94,11 +94,17 @@ export const Mark = {
    */
   realtimeSession: async (conversationId: number) => {
     await flushOutbox(conversationId);
-    return apiRequest<{ value: string; expires_at: number; model: string; voice: string; call_url: string; history: RealtimeHistory[]; opens_conversation: boolean; usage_token?: string }>(
+    return apiRequest<{ value: string; expires_at: number; model: string; voice: string; call_url: string; history: RealtimeHistory[]; opens_conversation: boolean; usage_token?: string; max_connected_seconds?: number }>(
       '/mark/realtime/session',
       { method: 'POST', body: JSON.stringify({ conversation_id: conversationId }) }
     );
   },
+
+  reportCallDuration: (token: string, seconds: number) =>
+    apiRequest<{ voice_minutes: number; charged_minutes: number }>('/mark/realtime/duration', {
+      method: 'POST',
+      body: JSON.stringify({ token, seconds }),
+    }),
 
   reportVoiceUsage: async (token: string, event: RealtimeUsage) => {
     const send = () => apiRequest<null>('/mark/realtime/usage', {

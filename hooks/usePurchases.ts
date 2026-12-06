@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { localeFor } from '@/lib/dateLabel';
 import { getStorePrices, fetchPurchaseState, type StorePrices, type PurchaseState } from '@/lib/purchases';
@@ -29,7 +30,7 @@ export function activeSubscriptionTier(state: PurchaseState | undefined) {
 
 export function useInvalidatePurchaseState() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: ['purchaseState'] });
+  return useCallback(() => qc.invalidateQueries({ queryKey: ['purchaseState'] }), [qc]);
 }
 
 export function priceLabel(prices: StorePrices | undefined, productId: string, listPrice: number, locale: string): string {

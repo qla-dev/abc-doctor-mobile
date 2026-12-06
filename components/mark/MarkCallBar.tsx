@@ -1,5 +1,5 @@
 import { Practice } from '@/services/practice';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing, cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withTiming,
@@ -12,6 +12,7 @@ import { darkColors } from '@/theme/colors';
 import { useLanguage } from '@/context/LanguageContext';
 import i18n from '@/i18n';
 import { ApiError } from '@/lib/api';
+import { useInvalidatePurchaseState } from '@/hooks/usePurchases';
 import { Mark } from '@/services/mark';
 import { startVoiceSession, VoiceUnavailableError, type VoiceSession } from '@/lib/realtimeVoice';
 
@@ -42,6 +43,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   const theme = useTheme();
   const colors = forceDark ? darkColors : theme.colors;
   const { t } = useLanguage();
+  const invalidatePurchaseState = useInvalidatePurchaseState();
 
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<'connecting' | 'ready' | 'error'>('connecting');
@@ -52,6 +54,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   const [ending, setEnding] = useState(false);
   const endRequested = useRef(false);
   const session = useRef<VoiceSession | null>(null);
+  const settleDuration = useRef<(() => Promise<void>) | undefined>(undefined);
 
   // Held in a ref: a caller passing a fresh arrow on every render must not tear the call down and
   // place a new one.
@@ -61,21 +64,21 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   const closeNow = useRef(onClose);
   closeNow.current = onClose;
 
-  const hangUp = async () => {
+  const hangUp = useCallback(async () => {
     if (endRequested.current) return;
     endRequested.current = true;
     setEnding(true);
     try {
-      await session.current?.finish();
+      await Promise.all([session.current?.finish(), settleDuration.current?.()]);
       await Mark.flushTranscripts(conversationId);
       closeNow.current();
     } catch (e) {
       closeNow.current((e as Error).message);
     }
-  };
+  }, [conversationId]);
   useEffect(() => {
     onDrainReady?.(async () => {
-      const complete = session.current ? await session.current.finish() : true;
+      const [complete] = await Promise.all([session.current?.finish() ?? true, settleDuration.current?.()]);
       await Mark.flushTranscripts(conversationId);
       if (!complete && practice) await Practice.event(conversationId, `gap_${Date.now()}`, { kind: 'action', description: i18n.t('voice.transcriptIncomplete') });
       closeNow.current();
@@ -88,6 +91,10 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
     setStatus('connecting');
     let cancelled = false;
     const abort = new AbortController();
+    let startedAt: number | undefined;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    let settlement: Promise<void> | undefined;
 
     (async () => {
       try {
@@ -101,6 +108,27 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
 
         const secret = await Mark.realtimeSession(conversationId);
         if (cancelled) return;
+
+        const token = secret.usage_token;
+        const limit = secret.max_connected_seconds;
+        const report = async (seconds: number) => {
+          if (!token) return;
+          const result = await Mark.reportCallDuration(token, seconds);
+          void invalidatePurchaseState();
+          if (!cancelled && seconds > result.charged_minutes * 60 && result.voice_minutes === 0) {
+            void hangUp();
+          }
+        };
+        const elapsed = () => Math.min(limit ?? 3600, Math.max(1, Math.ceil((performance.now() - startedAt!) / 1000)));
+        settleDuration.current = () => {
+          if (startedAt === undefined) return settlement ?? Promise.resolve();
+          clearInterval(interval);
+          clearTimeout(deadline);
+          const seconds = elapsed();
+          startedAt = undefined;
+          settlement = report(seconds).catch(() => report(seconds)).catch(() => {});
+          return settlement;
+        };
 
         const live = await startVoiceSession({
           callUrl: secret.call_url,
@@ -118,9 +146,18 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
           onTranscript: (role, text, itemId) => turn.current(role, text, itemId),
           onStateChange: state => {
             if (cancelled) return;
-            if (state === 'connected') setStatus('ready');
+            if (state === 'connected') {
+              setStatus('ready');
+              if (token && limit && startedAt === undefined && !settlement) {
+                startedAt = performance.now();
+                void report(1).catch(() => {});
+                interval = setInterval(() => { void report(elapsed()).catch(() => {}); }, 15_000);
+                deadline = setTimeout(() => { void hangUp(); }, limit * 1000);
+              }
+            }
             if (state === 'playback-blocked') { setDetail(i18n.t('voice.playbackBlocked')); setStatus('error'); }
             if (state === 'failed' || state === 'closed') {
+              void settleDuration.current?.();
               session.current?.hangUp();
               session.current = null;
               setDetail(i18n.t('voice.callInterrupted'));
@@ -136,6 +173,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
         setCanRoute(live.canRoute);
       } catch (e) {
         if (cancelled) return;
+        if (e instanceof ApiError && e.status === 402) void invalidatePurchaseState();
         setStatus('error');
         setDetail(e instanceof ApiError ? e.message : i18n.t(e instanceof VoiceUnavailableError ? 'voice.callUnavailable' : 'voice.realtimeFailed'));
       }
@@ -143,11 +181,13 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
 
     return () => {
       cancelled = true;
+      void settleDuration.current?.();
+      settleDuration.current = undefined;
       abort.abort();
       session.current?.hangUp();
       session.current = null;
     };
-  }, [conversationId, attempt, practice]);
+  }, [conversationId, attempt, practice, hangUp, invalidatePurchaseState]);
 
   useEffect(() => {
     if (muted || status !== 'ready') {
