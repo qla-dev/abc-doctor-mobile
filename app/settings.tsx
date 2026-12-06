@@ -2,13 +2,13 @@ import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChartNoAxesCombined, ChevronRight, Crown, Layers, Mail, MessageCircle, Mic, Moon, Plus, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
+import { ChartNoAxesCombined, Crown, Layers, Mail, MessageCircle, Mic, Moon, Plus, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
 import { createGlobalStyles } from '@/theme/styles';
 import { List } from '@/components/common/List';
-import { OptionRow, SettingsRow, SettingsSwitch } from '@/components/common/Rows';
+import { OptionRow, SettingsChevron, SettingsRow, SettingsSwitch } from '@/components/common/Rows';
 import { SectionHeader } from '@/components/common/SectionHeader';
 import { StackHeaderScrollView, StackScreenHeader } from '@/components/navigation/StackScreenHeader';
 import { AppButton } from '@/components/common/AppButton';
@@ -146,7 +146,7 @@ export default function SettingsScreen() {
   };
 
   const methods: SignInMethod[] = account?.sign_in_methods ?? [];
-  const shopChevron = <ChevronRight size={16} color={colors.muted} />;
+  const shopChevron = <SettingsChevron />;
   const openStore = (route: '/store/messages' | '/store/voice' | '/store/subscription') => {
     void playClickSound();
     router.push(route);

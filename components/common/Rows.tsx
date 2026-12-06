@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View, type PressableProps, type SwitchProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View, type PressableProps, type SwitchProps, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Check } from 'lucide-react-native';
+import { SymbolView } from 'expo-symbols';
+import { Check, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { playClickSound } from '@/lib/sound';
 import { useLanguage } from '@/context/LanguageContext';
@@ -58,7 +59,7 @@ export function SettingsRow({ label, labelColor, description, leading, tileStyle
 }) {
   const { colors } = useTheme();
   const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingStart: 14, paddingEnd: 24, minHeight: 56 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingStart: 14, paddingEnd: 16, minHeight: 56 },
     tile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
     body: { flex: 1, minWidth: 0 },
     label: { color: labelColor ?? colors.text, fontSize: 15, fontWeight: '600' },
@@ -79,7 +80,7 @@ export function SettingsRow({ label, labelColor, description, leading, tileStyle
         <View style={[styles.pill, { backgroundColor: tint + '22' }]}>
           <Text style={[styles.pillText, { color: tint }]}>{badge.label}</Text>
         </View>
-      ) : trailing}
+      ) : trailing ? <View style={settingsTrailing}>{trailing}</View> : null}
     </>
   );
   return (
@@ -117,17 +118,23 @@ export function OptionRow({ label, leading, selected, onSelect, last }: {
   );
 }
 
-// Account for the empty edge of the chevron's SVG frame while keeping the native switch at its intrinsic size.
-const settingsSwitchSlot: ViewStyle = { marginEnd: 6, alignItems: 'flex-end', justifyContent: 'center' };
+const settingsTrailing: ViewStyle = { flexShrink: 0, alignItems: 'flex-end', justifyContent: 'center' };
 
 export function SettingsSwitch(props: Pick<SwitchProps, 'accessibilityLabel' | 'disabled' | 'onValueChange' | 'value'>) {
   const { colors } = useTheme();
-  return (
-    <View style={settingsSwitchSlot}>
-      <Switch {...props} trackColor={{ true: colors.blue, false: colors.input }} ios_backgroundColor={colors.input} />
-    </View>
-  );
+  return <Switch {...props} trackColor={{ true: colors.blue, false: colors.input }} ios_backgroundColor={colors.input} />;
 }
+
+export function SettingsChevron() {
+  const { colors } = useTheme();
+  if (Platform.OS === 'ios') {
+    return <SymbolView name="chevron.right" size={12} tintColor={colors.muted} />;
+  }
+  return <ChevronRight size={12} color={colors.muted} style={settingsChevronFallback} />;
+}
+
+// Line up the visible SVG stroke with the edge of the native accessory frame.
+const settingsChevronFallback: ViewStyle = { marginEnd: -4 };
 
 /** A category chip. Colour is derived from the name so a category keeps its colour everywhere. */
 export function CategoryChip({ category }: { category: string }) {
