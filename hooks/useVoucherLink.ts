@@ -13,8 +13,9 @@ export function useVoucherLink(signedIn: boolean) {
       if (!active || !url) return;
       const { scheme, hostname, path, queryParams } = Linking.parse(url);
       const isVoucher = (hostname === 'voucher' && !path) || (!hostname && path === 'voucher');
-      if (scheme !== 'abcdoctor' || !isVoucher) return;
-      setPendingCode(typeof queryParams?.code === 'string' ? queryParams.code : '');
+      const code = queryParams?.code;
+      if (scheme !== 'abcdoctor' || !isVoucher || typeof code !== 'string' || !/^[a-f0-9]{24}$/i.test(code)) return;
+      setPendingCode(code);
     };
     void Linking.getInitialURL().then(accept).catch(() => {});
     const subscription = Linking.addEventListener('url', ({ url }) => accept(url));

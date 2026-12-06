@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Gift, X } from 'lucide-react-native';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
@@ -64,6 +64,8 @@ export default function VoucherScreen() {
   const result = reward?.kind === 'plan'
     ? t('voucher.planReward', { plan: reward.plan === 'pro' ? 'Pro' : 'Basic', start: date(reward.starts_at), end: date(reward.ends_at) })
     : reward ? t(reward.kind === 'minutes' ? 'voucher.minutesReward' : 'voucher.messagesReward', { count: reward.amount }) : null;
+
+  if (typeof linkedCode !== 'string' || !/^[a-f0-9]{24}$/i.test(linkedCode)) return <Redirect href="/" />;
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={g.screen}>

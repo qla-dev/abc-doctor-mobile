@@ -291,7 +291,7 @@ export function AuthScreen() {
               <Reanimated.View style={[a.providerFooter, providerFooterStyle]}>
                 <View
                   onLayout={event => { providerFooterHeight.value = event.nativeEvent.layout.height; }}
-                  style={[a.providerFooterContent, { paddingBottom: insets.bottom + 13 }]}
+                  style={[a.providerFooterContent, { paddingBottom: insets.bottom + 26 }]}
                 >
                   <View style={a.providerRow}>
                     {providers.map(provider => <View key={provider} style={a.providerCell}>
