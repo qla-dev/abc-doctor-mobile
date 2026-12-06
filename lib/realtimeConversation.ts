@@ -55,7 +55,7 @@ export function restoreConversation({ history, opensConversation, send, timeoutM
               id: `history_${message.id}`,
               type: 'message',
               role: message.role,
-              content: [{ type: message.role === 'user' ? 'input_text' : 'text', text: message.body }],
+              content: [{ type: message.role === 'user' ? 'input_text' : 'output_text', text: message.body }],
             },
           });
         }

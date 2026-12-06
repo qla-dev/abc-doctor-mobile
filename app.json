@@ -19,9 +19,6 @@
       },
       "entitlements": {
         "com.apple.security.application-groups": [
-          "group.abc.qla.dev",
-          "group.abc.qla.dev",
-          "group.abc.qla.dev",
           "group.abc.qla.dev"
         ]
       },
@@ -36,34 +33,6 @@
       "predictiveBackGestureEnabled": false,
       "package": "abc.qla.dev",
       "permissions": [
-        "CAMERA",
-        "RECORD_AUDIO",
-        "VIBRATE",
-        "POST_NOTIFICATIONS",
-        "RECEIVE_BOOT_COMPLETED",
-        "SCHEDULE_EXACT_ALARM",
-        "INTERNET",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.VIBRATE",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.SCHEDULE_EXACT_ALARM",
-        "android.permission.INTERNET",
-        "android.permission.ACCESS_NETWORK_STATE",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.SYSTEM_ALERT_WINDOW",
-        "android.permission.WAKE_LOCK",
-        "android.permission.BLUETOOTH",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.VIBRATE",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.SCHEDULE_EXACT_ALARM",
-        "android.permission.INTERNET",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.VIBRATE",
@@ -175,33 +144,6 @@
           "experimental": {
             "ios": {
               "appExtensions": [
-                {
-                  "bundleIdentifier": "abc.qla.dev.widget",
-                  "targetName": "ABCDoctorWidget",
-                  "entitlements": {
-                    "com.apple.security.application-groups": [
-                      "group.abc.qla.dev"
-                    ]
-                  }
-                },
-                {
-                  "bundleIdentifier": "abc.qla.dev.widget",
-                  "targetName": "ABCDoctorWidget",
-                  "entitlements": {
-                    "com.apple.security.application-groups": [
-                      "group.abc.qla.dev"
-                    ]
-                  }
-                },
-                {
-                  "bundleIdentifier": "abc.qla.dev.widget",
-                  "targetName": "ABCDoctorWidget",
-                  "entitlements": {
-                    "com.apple.security.application-groups": [
-                      "group.abc.qla.dev"
-                    ]
-                  }
-                },
                 {
                   "bundleIdentifier": "abc.qla.dev.widget",
                   "targetName": "ABCDoctorWidget",

@@ -26,13 +26,15 @@ const selectionTransition = LinearTransition.duration(240).reduceMotion(ReduceMo
  * režim" versus "Slabe tačke" was visible until you had read both. Each option gets an icon, a
  * colour and room for a line of explanation instead.
  */
-export function ChoiceCards<T extends string>({ options, value, getChecked, onChange, inBottomSheet = false, snap = inBottomSheet, horizontalPadding, singleLineLabels = false, selectedFirst = false }: {
+export function ChoiceCards<T extends string>({ options, value, getChecked, onChange, inBottomSheet = false, snap = inBottomSheet, horizontalPadding, singleLineLabels = false, ellipsizeLabel = false, selectedFirst = false }: {
   options: Choice<T>[];
   onChange: (value: T) => void;
   inBottomSheet?: boolean;
   snap?: boolean;
   horizontalPadding?: number;
   singleLineLabels?: boolean;
+  // Keep the label to a single line and cut it with an ellipsis, rather than shrinking it to fit.
+  ellipsizeLabel?: boolean;
   selectedFirst?: boolean;
 } & ({ value: T; getChecked?: never } | { value?: never; getChecked: (value: T) => boolean })) {
   const { colors } = useTheme();
@@ -91,7 +93,7 @@ export function ChoiceCards<T extends string>({ options, value, getChecked, onCh
         <View style={[styles.iconWrap, { backgroundColor: tint + '22' }]}>
           {option.icon({ size: 19, color: tint })}
         </View>
-        <Text style={styles.label} numberOfLines={singleLineLabels ? 1 : 2} adjustsFontSizeToFit={singleLineLabels}>{option.label}</Text>
+        <Text style={styles.label} numberOfLines={ellipsizeLabel || singleLineLabels ? 1 : 2} adjustsFontSizeToFit={singleLineLabels && !ellipsizeLabel} ellipsizeMode="tail">{option.label}</Text>
         {option.hint ? <Text style={styles.hint} numberOfLines={2}>{option.hint}</Text> : null}
         {selected ? <Check size={15} color={tint} style={styles.tick} /> : null}
       </Pressable>

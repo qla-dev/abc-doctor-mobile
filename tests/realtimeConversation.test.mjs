@@ -15,7 +15,7 @@ test('restores both roles in order and waits for all acknowledgements without gr
   void restore.ready.then(() => { ready = true; });
   restore.start();
   assert.deepEqual(sent.map(event => event.item.role), ['assistant', 'user']);
-  assert.deepEqual(sent.map(event => event.item.content[0].type), ['text', 'input_text']);
+  assert.deepEqual(sent.map(event => event.item.content[0].type), ['output_text', 'input_text']);
   restore.receive({ type: 'conversation.item.added', item: { id: 'unrelated' } });
   restore.receive({ type: 'conversation.item.added', item: { id: 'history_11' } });
   await Promise.resolve();

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { ClipboardList, HeartPulse, Layers, Microscope, Play, Search, Shuffle, Stethoscope, Syringe } from 'lucide-react-native';
+import { ClipboardList, HeartPulse, Layers, Microscope, Search, Shuffle, Stethoscope, Syringe } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { AppButton } from '@/components/common/AppButton';
 import { AppCard } from '@/components/common/AppCard';
@@ -99,9 +99,6 @@ export function PracticeWorkflowList() {
                         <Text style={[styles.scenarioLabel, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={1.4}>{countLabel}</Text>
                       </View>
                     )}
-                    <View style={[styles.play, { backgroundColor: tint }]}>
-                      <Play size={20} color={colors.card} fill={colors.card} />
-                    </View>
                   </View>
                 </View>
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>{name}</Text>
@@ -154,7 +151,7 @@ function WorkflowCardSkeletons() {
         <View key={index} style={[styles.card, { backgroundColor: colors.card }]}>
           <View style={styles.cardTop}>
             <View style={[styles.icon, styles.skeletonIcon, placeholder]} />
-            <View style={[styles.play, placeholder]} />
+            <View style={[styles.skeletonCount, placeholder]} />
           </View>
           <View style={[styles.skeletonName, placeholder]} />
           <View style={[styles.description, placeholder]} />
@@ -168,11 +165,11 @@ const styles = StyleSheet.create({
   list: { gap: 12 },
   card: { borderRadius: 24, padding: 16, gap: 12 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
-  cardActions: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: 8 },
+  cardActions: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
   scenarioCount: { flexDirection: 'row', flexShrink: 1, alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
   scenarioLabel: { flexShrink: 1, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   icon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  play: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  skeletonCount: { width: 92, height: 28, borderRadius: 999 },
   name: { fontSize: 24, fontWeight: '700' },
   description: { minHeight: 40, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center' },
   purpose: { fontSize: 14, lineHeight: 19 },

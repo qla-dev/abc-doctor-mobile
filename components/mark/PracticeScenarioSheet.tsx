@@ -71,6 +71,7 @@ export function PracticeScenarioSheet({ scenarios, selectedIds, onSave, onClose 
       </View>
       <ChoiceCards
         inBottomSheet
+        ellipsizeLabel
         horizontalPadding={16}
         options={options}
         getChecked={value => draft.has(Number(value))}
