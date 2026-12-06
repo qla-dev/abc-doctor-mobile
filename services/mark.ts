@@ -1,11 +1,11 @@
 import { enqueue, deliverEntry, flushOutbox, readOutbox } from '@/lib/conversationOutbox';
 import { randomUUID } from 'expo-crypto';
-import { apiRequest } from '@/lib/api';
+import { ApiError, apiRequest } from '@/lib/api';
 import { rememberAutomaticPrompt } from '@/lib/markPrompts';
 import { studyKindFromContext, studySetTarget, testPlanFromContext, type StudyKind } from '@/lib/handbookStudy';
 import { randomAgeBand, type CaseSetup } from '@/lib/caseGenerator';
 import type { PatientCase } from '@/types';
-import type { RealtimeHistory } from '@/lib/realtimeConversation';
+import type { RealtimeHistory, RealtimeUsage } from '@/lib/realtimeConversation';
 
 /** How a turn was spoken. A skill declares which of these it will take. */
 export type Modality = 'text' | 'voice';
@@ -94,10 +94,24 @@ export const Mark = {
    */
   realtimeSession: async (conversationId: number) => {
     await flushOutbox(conversationId);
-    return apiRequest<{ value: string; expires_at: number; model: string; voice: string; call_url: string; history: RealtimeHistory[]; opens_conversation: boolean }>(
+    return apiRequest<{ value: string; expires_at: number; model: string; voice: string; call_url: string; history: RealtimeHistory[]; opens_conversation: boolean; usage_token?: string }>(
       '/mark/realtime/session',
       { method: 'POST', body: JSON.stringify({ conversation_id: conversationId }) }
     );
+  },
+
+  reportVoiceUsage: async (token: string, event: RealtimeUsage) => {
+    const send = () => apiRequest<null>('/mark/realtime/usage', {
+      method: 'POST',
+      body: JSON.stringify({ token, ...event }),
+    });
+    try {
+      return await send();
+    } catch (error) {
+      if (error instanceof ApiError && error.status < 500 && error.status !== 429) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      return send();
+    }
   },
 
   /** Newest first, with the skill loaded — what the history screen lists. */

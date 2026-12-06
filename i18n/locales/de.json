@@ -224,7 +224,7 @@
     "freeTalk": "Starten",
     "subtitle": "Weitere Fragen?",
     "title": "MarkAI",
-    "placeholder": "Fragen Sie Mark AI alles…",
+    "placeholder": "Frag MarkAI, was du wissen möchtest…",
     "thinking": "Denkt nach…",
     "skills": "Fähigkeiten",
     "activeSkillDescription": "Mark nutzt diese Fähigkeit für Antworten im aktuellen Gespräch.",
@@ -311,7 +311,7 @@
     "tapToTalk": "Mikrofon antippen zum Sprechen",
     "speaker": "Lautsprecher",
     "connecting": "Verbinde…",
-    "ready": "Mark hört zu",
+    "ready": "MarkAI hört zu",
     "failed": "Sprachsitzung fehlgeschlagen"
   },
   "history": {

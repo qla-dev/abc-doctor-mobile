@@ -1,12 +1,39 @@
 export type RealtimeHistory = { id: number; role: 'user' | 'assistant'; body: string };
+type TokenDetails = { text_tokens?: number; audio_tokens?: number; image_tokens?: number };
+type ProviderUsage = {
+  input_tokens?: number;
+  output_tokens?: number;
+  input_token_details?: TokenDetails & { cached_tokens?: number; cached_tokens_details?: TokenDetails };
+  output_token_details?: TokenDetails;
+  seconds?: number;
+};
+export type RealtimeUsage = { kind: 'realtime' | 'transcription'; id: string; usage: ProviderUsage };
+
 export type RealtimeEvent = {
   type?: string;
   item?: { id?: string; role?: string; type?: string };
   item_id?: string;
+  content_index?: number;
+  response?: { id?: string; usage?: ProviderUsage };
+  usage?: ProviderUsage;
   transcript?: string;
   text?: string;
   error?: { message?: string };
 };
+
+export function realtimeUsage(event: RealtimeEvent): RealtimeUsage | undefined {
+  const transcription = event.type === 'conversation.item.input_audio_transcription.completed';
+  if (!transcription && event.type !== 'response.done') return;
+  const id = transcription ? event.item_id && `${event.item_id}_${event.content_index ?? 0}` : event.response?.id;
+  const usage = transcription ? event.usage : event.response?.usage;
+  if (!id || !usage) return;
+  const { input_tokens, output_tokens, input_token_details, output_token_details, seconds } = usage;
+  return {
+    id,
+    kind: transcription ? 'transcription' : 'realtime',
+    usage: { input_tokens, output_tokens, input_token_details, output_token_details, seconds },
+  };
+}
 
 /** A call may listen only after OpenAI acknowledges every restored message. */
 export function restoreConversation({ history, opensConversation, send, timeoutMs = 15000 }: {

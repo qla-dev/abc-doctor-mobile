@@ -101,6 +101,27 @@ test('failed action recording is reported to the model instead of pretending suc
   assert.match(JSON.parse(h.sent.at(-2).item.output).error,/not recorded/);session.hangUp();
 });
 
+test('voice usage sends counts per response and transcription without conversation content', async () => {
+  const harness = voiceHarness();
+  const recorded = [];
+  const session = await harness.start({
+    callUrl: 'https://example.test/call', key: 'test', history: [], opensConversation: false,
+    onUsage: event => recorded.push(JSON.parse(JSON.stringify(event))),
+  });
+  harness.channel.onmessage({ data: JSON.stringify({
+    type: 'response.done', response: { id: 'resp_1', output: [{ text: 'Private reply' }], usage: { input_tokens: 12, output_tokens: 5 } },
+  }) });
+  harness.channel.onmessage({ data: JSON.stringify({
+    type: 'conversation.item.input_audio_transcription.completed', item_id: 'item_1', content_index: 0, transcript: 'Private input',
+    usage: { type: 'duration', seconds: 2.5 },
+  }) });
+  assert.deepEqual(recorded, [
+    { kind: 'realtime', id: 'resp_1', usage: { input_tokens: 12, output_tokens: 5 } },
+    { kind: 'transcription', id: 'item_1_0', usage: { seconds: 2.5 } },
+  ]);
+  session.hangUp();
+});
+
 test('finishing waits for final transcript before closing the voice channel', async()=>{
   const h=voiceHarness();const saved=[];
   const session=await h.start({callUrl:'https://example.test/call',key:'test',history:[],opensConversation:false,onTranscript:(...args)=>saved.push(args)});

@@ -16,6 +16,7 @@ import { SectionHeader } from '@/components/common/SectionHeader';
 import { SectionIntro } from '@/components/common/SectionIntro';
 import { DailyChallengeEntry } from '@/components/common/DailyChallengeEntry';
 import { StudyHistorySkeleton } from '@/components/common/StudyHistorySkeleton';
+import { useDailyChallenge } from '@/hooks/useDailyChallenge';
 import { useStudyHistory } from '@/hooks/useStudyHistory';
 import { TestSetupSheet, testFormats } from '@/components/mark/TestSetupSheet';
 import { makeTestStudyContext, studyCountsForKind, studyKindLabels, studySetSize, testModeLabels, type StudyKind, type TestMode } from '@/lib/handbookStudy';
@@ -40,6 +41,8 @@ export default function QuizScreen() {
   const [startingQuick, setStartingQuick] = useState(false);
   const [quickError, setQuickError] = useState('');
   const saved = useStudyHistory(kind);
+  const daily = useDailyChallenge();
+  const hasChallengeHistory = Boolean(daily.data?.history.length);
   const savedCount = kind === 'flashcards'
     ? saved.data?.reduce((total, thread) => total + (thread.study_item_count ?? 0), 0)
     : saved.data?.length;
@@ -100,8 +103,12 @@ export default function QuizScreen() {
         automaticallyAdjustsScrollIndicatorInsets={usesNativeHeader}
         contentContainerStyle={{ paddingBottom: bottomPad }} showsVerticalScrollIndicator={false}>
         <View style={g.scrollContent}>
-          <SectionIntro subtitle={t('quiz.subtitle')} />
-          <DailyChallengeEntry />
+          <SectionIntro
+            subtitle={t('quiz.subtitle')}
+            actionLabel={hasChallengeHistory ? t('challenge.history') : undefined}
+            onPress={hasChallengeHistory ? () => router.push('/daily-challenge') : undefined}
+          />
+          <DailyChallengeEntry daily={daily} />
           <SectionHeader title={t('quiz.chooseType')} />
           <View style={styles.formatScroller}>
             <ChoiceCards

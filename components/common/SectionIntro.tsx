@@ -29,7 +29,7 @@ export function SectionIntro({ subtitle, actionLabel, onPress, style }: {
   const { colors } = useTheme();
 
   const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center' },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     subtitle: { flex: 1, color: colors.muted, fontSize: 14, lineHeight: 18 },
     action: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     actionLabel: { color: colors.blue, fontSize: 14, fontWeight: '600' },

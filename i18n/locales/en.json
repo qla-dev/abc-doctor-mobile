@@ -224,7 +224,7 @@
     "freeTalk": "Start",
     "subtitle": "Other questions?",
     "title": "MarkAI",
-    "placeholder": "Ask Mark AI anything…",
+    "placeholder": "Ask MarkAI anything…",
     "thinking": "Thinking…",
     "skills": "Skills",
     "activeSkillDescription": "Mark uses this skill to respond in the current conversation.",
@@ -311,7 +311,7 @@
     "tapToTalk": "Tap the mic to talk",
     "speaker": "Speaker",
     "connecting": "Connecting…",
-    "ready": "Mark is listening",
+    "ready": "MarkAI is listening",
     "failed": "Voice session failed"
   },
   "history": {

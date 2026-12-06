@@ -108,6 +108,9 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
           history: secret.history,
           opensConversation: secret.opens_conversation,
           signal: abort.signal,
+          onUsage: usage => {
+            if (secret.usage_token) void Mark.reportVoiceUsage(secret.usage_token, usage).catch(() => {});
+          },
           onToolCall: practice ? async (name, args, callId) => {
             if (name !== 'record_practice_event') throw new Error('Unknown practice action');
             return Practice.event(conversationId, callId, args);
@@ -131,7 +134,6 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
         session.current = live;
         setSpeaker(live.speakerOn);
         setCanRoute(live.canRoute);
-        setDetail(`${secret.model} · ${secret.voice}`);
       } catch (e) {
         if (cancelled) return;
         setStatus('error');
@@ -175,8 +177,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
       borderColor: status === 'error' ? colors.red : 'transparent',
     },
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: status === 'error' ? colors.red : colors.blue },
-    label: { flex: 1, color: colors.text, fontSize: 13.5, fontWeight: '600' },
-    detail: { color: colors.muted, fontSize: 11, marginTop: 1 },
+    label: { flex: 1, minWidth: 0, color: colors.text, fontSize: 13.5, fontWeight: '600', includeFontPadding: false },
     button: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
     hangUp: { backgroundColor: colors.red },
   });
@@ -188,10 +189,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   return (
     <View style={styles.bar} accessibilityRole="toolbar" accessibilityLabel={t('simulator.voiceCall')}>
       <Animated.View style={[styles.dot, dotStyle]} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.label} numberOfLines={1}>{label}</Text>
-        {status === 'ready' && detail ? <Text style={styles.detail} numberOfLines={1}>{detail}</Text> : null}
-      </View>
+      <Text style={styles.label} numberOfLines={1}>{label}</Text>
 
       {status === 'error' && !ending ? <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text style={{ color: colors.blue }}>{t('voice.reconnect')}</Text></Pressable> : null}
       <Pressable

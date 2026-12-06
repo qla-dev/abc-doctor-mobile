@@ -1,5 +1,5 @@
 import type { MediaStream, RTCPeerConnection as RTCPeerConnectionType } from 'react-native-webrtc';
-import { restoreConversation, transcriptBuffer, type RealtimeHistory, type RealtimeEvent } from './realtimeConversation';
+import { realtimeUsage, restoreConversation, transcriptBuffer, type RealtimeHistory, type RealtimeEvent, type RealtimeUsage } from './realtimeConversation';
 
 /**
  * A spoken session with Mark, over WebRTC.
@@ -101,6 +101,7 @@ export async function startVoiceSession({
   onStateChange,
   onTranscript,
   onToolCall,
+  onUsage,
 }: {
   callUrl: string;
   key: string;
@@ -113,6 +114,7 @@ export async function startVoiceSession({
   /** Fires as each side's turn is transcribed, so the call can be read back afterwards. */
   onToolCall?: (name: string, args: Record<string, unknown>, callId: string) => Promise<unknown>;
   onTranscript?: (role: 'user' | 'assistant', text: string, itemId?: string) => void;
+  onUsage?: (usage: RealtimeUsage) => void;
 }): Promise<VoiceSession> {
   const { RTCPeerConnection, RTCSessionDescription, mediaDevices } = loadWebrtc();
   const router = loadRouter();
@@ -178,6 +180,8 @@ export async function startVoiceSession({
       const payload = JSON.parse(event.data) as RealtimeEvent;
       restoration.receive(payload);
       transcripts.receive(payload);
+      const usage = realtimeUsage(payload);
+      if (usage) onUsage?.(usage);
       const tool = payload as RealtimeEvent & {name?:string;arguments?:string;call_id?:string};
       if (tool.type === 'response.function_call_arguments.done' && tool.call_id && tool.name && onToolCall) {
         const callId=tool.call_id;

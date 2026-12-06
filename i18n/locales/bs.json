@@ -227,7 +227,7 @@
     "freeTalk": "Započni",
     "subtitle": "Imate druga pitanja?",
     "title": "MarkAI",
-    "placeholder": "Pitaj bilo šta Marka AI…",
+    "placeholder": "Pitaj MarkAI bilo šta…",
     "thinking": "Razmišljam…",
     "skills": "Vještine",
     "activeSkillDescription": "Mark koristi ovu vještinu za odgovore u trenutnom razgovoru.",
@@ -315,7 +315,7 @@
     "tapToTalk": "Dodirni mikrofon za razgovor",
     "speaker": "Zvučnik",
     "connecting": "Povezujem…",
-    "ready": "Mark sluša",
+    "ready": "MarkAI sluša",
     "failed": "Glasovna sesija nije uspjela"
   },
   "history": {
