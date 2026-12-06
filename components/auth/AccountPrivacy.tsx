@@ -61,12 +61,18 @@ export function AccountPrivacy({ onReset }: { onReset: () => void }) {
   return (
     <>
       <SectionHeader title={t('settings.data')} />
+      <AppButton
+        label={t(allowed ? 'legal.aiWithdraw' : 'legal.aiPermission')}
+        tone={allowed ? 'danger' : 'secondary'}
+        onPress={changeAiConsent}
+        disabled={busy}
+        full
+      />
       <AppButton label={t('settings.reset')} tone="danger" onPress={onReset} disabled={busy} full />
       <AppButton label={t('legal.deleteTitle')} tone="danger" disabled={busy} loading={busy} onPress={confirmDeletion} full />
       <AppButton label={t('settings.signOut')} disabled={busy} onPress={() => { void signOut().catch(error => Alert.alert(t('settings.signOutFailed'), error instanceof Error ? error.message : undefined)); }} full />
       <SectionHeader title={t('legal.settings')} />
       <LegalLinks pages={['privacy', 'terms', 'support', 'delete-account']} />
-      <AppButton label={t(allowed ? 'legal.aiWithdraw' : 'legal.aiPermission')} tone="secondary" onPress={changeAiConsent} full />
     </>
   );
 }

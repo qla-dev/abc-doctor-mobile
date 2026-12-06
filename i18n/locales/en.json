@@ -11,7 +11,7 @@
     "appleManual": "Your ABC Doctors account was deleted. To remove the remaining Apple sign-in authorization, open your Apple Account, choose Sign in with Apple, and remove ABC Doctors.",
     "appleAccount": "Open Apple Account",
     "aiTitle": "Share study data with AI providers?",
-    "aiBody": "MarkAI sends the text and study images you submit, plus relevant conversation context, to OpenRouter and its selected model providers. OpenAI processes voice sessions and audio you submit for transcription. Replies and transcripts may be saved to your ABC Doctors account. Use fictional or anonymized material and do not enter identifiable patient data. You can withdraw permission in Profile → Data and privacy.",
+    "aiBody": "MarkAI sends the text and study images you submit, plus relevant conversation context, to OpenRouter and its selected model providers. OpenAI processes voice sessions and audio you submit for transcription. Replies and transcripts may be saved to your ABC Doctors account. Use fictional or anonymized material and do not enter identifiable patient data. You can withdraw permission in Profile → Data.",
     "aiAllow": "Allow AI processing",
     "aiDecline": "Do not share",
     "aiRequired": "Allow AI processing to use this MarkAI feature.",

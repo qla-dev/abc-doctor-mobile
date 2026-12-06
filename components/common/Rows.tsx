@@ -58,7 +58,7 @@ export function SettingsRow({ label, labelColor, description, leading, tileStyle
 }) {
   const { colors } = useTheme();
   const styles = StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingStart: 14, paddingEnd: 16, minHeight: 56 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingStart: 14, paddingEnd: 24, minHeight: 56 },
     tile: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.input },
     body: { flex: 1, minWidth: 0 },
     label: { color: labelColor ?? colors.text, fontSize: 15, fontWeight: '600' },
@@ -117,8 +117,8 @@ export function OptionRow({ label, leading, selected, onSelect, last }: {
   );
 }
 
-// Match the visible edge of the 16 pt row chevron, whose path sits inside its SVG frame.
-const settingsSwitchSlot: ViewStyle = { width: 56, paddingEnd: 5, alignItems: 'flex-end', justifyContent: 'center' };
+// Account for the empty edge of the chevron's SVG frame while keeping the native switch at its intrinsic size.
+const settingsSwitchSlot: ViewStyle = { marginEnd: 6, alignItems: 'flex-end', justifyContent: 'center' };
 
 export function SettingsSwitch(props: Pick<SwitchProps, 'accessibilityLabel' | 'disabled' | 'onValueChange' | 'value'>) {
   const { colors } = useTheme();

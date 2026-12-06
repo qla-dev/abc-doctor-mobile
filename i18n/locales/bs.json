@@ -11,7 +11,7 @@
     "appleManual": "Tvoj ABC Doctors račun je izbrisan. Za uklanjanje preostale Apple dozvole otvori Apple račun, odaberi Prijava putem Applea i ukloni ABC Doctors.",
     "appleAccount": "Otvori Apple račun",
     "aiTitle": "Dijeliti materijale s AI pružaocima?",
-    "aiBody": "MarkAI šalje poslani tekst, slike za učenje i relevantan kontekst razgovora OpenRouteru i odabranim pružaocima modela. OpenAI obrađuje glasovne sesije i zvuk koji pošalješ na transkripciju. Odgovori i transkripti mogu se sačuvati na tvom računu. Koristi izmišljene ili anonimizovane materijale i ne šalji identitet pacijenata. Pristanak možeš povući u Profilu → Podaci i privatnost.",
+    "aiBody": "MarkAI šalje poslani tekst, slike za učenje i relevantan kontekst razgovora OpenRouteru i odabranim pružaocima modela. OpenAI obrađuje glasovne sesije i zvuk koji pošalješ na transkripciju. Odgovori i transkripti mogu se sačuvati na tvom računu. Koristi izmišljene ili anonimizovane materijale i ne šalji identitet pacijenata. Pristanak možeš povući u Profilu → Podaci.",
     "aiAllow": "Dozvoli AI obradu",
     "aiDecline": "Ne dijeli",
     "aiRequired": "Dozvoli AI obradu za korištenje ove mogućnosti MarkAI.",

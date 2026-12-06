@@ -11,7 +11,7 @@
     "appleManual": "Dein ABC Doctors Konto wurde gelöscht. Um die Apple-Anmeldeberechtigung zu entfernen, öffne deinen Apple Account, wähle Mit Apple anmelden und entferne ABC Doctors.",
     "appleAccount": "Apple Account öffnen",
     "aiTitle": "Lernmaterial mit KI-Anbietern teilen?",
-    "aiBody": "MarkAI übermittelt eingereichte Texte und Lernbilder sowie relevanten Gesprächskontext an OpenRouter und ausgewählte Modellanbieter. OpenAI verarbeitet Sprachsitzungen und zur Transkription übermitteltes Audio. Antworten und Transkripte können in deinem ABC Doctors Konto gespeichert werden. Verwende fiktive oder anonymisierte Inhalte und übermittle keine identifizierbaren Patientendaten. Du kannst die Einwilligung unter Profil → Daten und Datenschutz widerrufen.",
+    "aiBody": "MarkAI übermittelt eingereichte Texte und Lernbilder sowie relevanten Gesprächskontext an OpenRouter und ausgewählte Modellanbieter. OpenAI verarbeitet Sprachsitzungen und zur Transkription übermitteltes Audio. Antworten und Transkripte können in deinem ABC Doctors Konto gespeichert werden. Verwende fiktive oder anonymisierte Inhalte und übermittle keine identifizierbaren Patientendaten. Du kannst die Einwilligung unter Profil → Daten widerrufen.",
     "aiAllow": "KI-Verarbeitung erlauben",
     "aiDecline": "Nicht teilen",
     "aiRequired": "Erlaube die KI-Verarbeitung für diese MarkAI-Funktion.",
