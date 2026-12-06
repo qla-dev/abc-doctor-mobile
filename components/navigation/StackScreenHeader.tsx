@@ -1,33 +1,38 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, type NativeStackHeaderItem } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeaderCircleButton } from '@/components/common/HeaderCircleButton';
-import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
+import { createNativeHeaderIconButtonItem, createNativeHeaderTextButtonItem } from '@/lib/nativeHeaderItems';
 import { useNativeIOSHeadersActive } from '@/lib/nativeTabBarPreference';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type HeaderAction = {
   identifier: string;
   accessibilityLabel: string;
-  sfSymbol: string;
-  icon: ReactNode;
   onPress: () => void;
-};
+} & ({ sfSymbol: string; icon: ReactNode } | { label: string });
 
-export function StackScreenHeader({ title, left, right }: { title: string; left: HeaderAction; right?: HeaderAction }) {
+export function StackScreenHeader({ title, left, right }: { title: string; left: HeaderAction; right?: HeaderAction | HeaderAction[] }) {
   const glass = useNativeIOSHeadersActive();
   const { colors } = useTheme();
-  const nativeItems = (action: HeaderAction): NativeStackHeaderItem[] => [createNativeHeaderIconButtonItem({
-    identifier: action.identifier,
-    accessibilityLabel: action.accessibilityLabel,
-    sfSymbol: action.sfSymbol,
-    onPress: action.onPress,
-    tintColor: colors.blue,
-  })];
-  const plainItem = (action: HeaderAction) => (
-    <HeaderCircleButton accessibilityLabel={action.accessibilityLabel} onPress={action.onPress}>
+  const actions = Array.isArray(right) ? right : right ? [right] : [];
+  const nativeItem = (action: HeaderAction): NativeStackHeaderItem => 'label' in action
+    ? createNativeHeaderTextButtonItem({ ...action, tintColor: colors.blue })
+    : createNativeHeaderIconButtonItem({ ...action, tintColor: colors.blue });
+  const plainItem = (action: HeaderAction) => 'label' in action ? (
+    <Pressable
+      key={action.identifier}
+      accessibilityRole="button"
+      accessibilityLabel={action.accessibilityLabel}
+      onPress={action.onPress}
+      style={headerStyles.textAction}
+    >
+      <Text style={{ color: colors.blue, fontSize: 15, fontWeight: '600' }}>{action.label}</Text>
+    </Pressable>
+  ) : (
+    <HeaderCircleButton key={action.identifier} accessibilityLabel={action.accessibilityLabel} onPress={action.onPress}>
       {action.icon}
     </HeaderCircleButton>
   );
@@ -36,12 +41,19 @@ export function StackScreenHeader({ title, left, right }: { title: string; left:
     title,
     headerBackVisible: false,
     headerLargeTitleEnabled: false,
-    unstable_headerLeftItems: glass ? () => nativeItems(left) : undefined,
-    unstable_headerRightItems: glass && right ? () => nativeItems(right) : undefined,
+    unstable_headerLeftItems: glass ? () => [nativeItem(left)] : undefined,
+    unstable_headerRightItems: glass && actions.length ? () => [...actions].reverse().map(nativeItem) : undefined,
     headerLeft: glass ? undefined : () => plainItem(left),
-    headerRight: !glass && right ? () => plainItem(right) : undefined,
+    headerRight: !glass && actions.length ? () => (
+      actions.length === 1 ? plainItem(actions[0]) : <View style={headerStyles.actions}>{actions.map(plainItem)}</View>
+    ) : undefined,
   }} />;
 }
+
+const headerStyles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  textAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
+});
 
 export function StackHeaderScrollView({ contentContainerStyle, contentInset, scrollIndicatorInsets, ...props }: ComponentProps<typeof ScrollView>) {
   const glass = useNativeIOSHeadersActive();

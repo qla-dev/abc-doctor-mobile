@@ -20,6 +20,10 @@ export function usePurchaseState() {
     queryKey: ['purchaseState'],
     queryFn: fetchPurchaseState,
     staleTime: 30_000,
+    refetchInterval: query => {
+      const daily = query.state.data?.daily_messages;
+      return daily?.limit ? Math.max(5_000, Date.parse(daily.resets_at) - Date.now() + 1000) : false;
+    },
   });
 }
 

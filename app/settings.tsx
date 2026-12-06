@@ -119,6 +119,10 @@ export default function SettingsScreen() {
   }, []);
 
   useEffect(() => { void loadAccount(); }, [loadAccount]);
+  const refreshSignInMethods = () => {
+    void loadAccount();
+    void invalidatePurchases();
+  };
 
   const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
     { value: 'system', label: t('settings.system'), icon: Smartphone },
@@ -175,13 +179,18 @@ export default function SettingsScreen() {
           icon: <X size={22} color={colors.blue} />,
           onPress: closeProfile,
         }}
-        right={{
+        right={[{
+          label: t('store.usageTitle'),
+          accessibilityLabel: t('store.usageTitle'),
+          identifier: 'profile-usage',
+          onPress: () => router.push('/usage'),
+        }, {
           sfSymbol: 'chart.line.uptrend.xyaxis',
           accessibilityLabel: t('progress.title'),
           identifier: 'progress',
           icon: <ChartNoAxesCombined size={22} color={colors.blue} />,
           onPress: openProgress,
-        }}
+        }]}
       />
       <LearningProgress key={studyRevision} streakDay={streakDay} />
 
@@ -216,9 +225,9 @@ export default function SettingsScreen() {
       <SectionHeader title={t('settings.signInMethods')} />
       <List>
         {Platform.OS === 'ios' && (
-          <SignInMethodRow provider="apple" methods={methods} onUpdated={() => void loadAccount()} />
+          <SignInMethodRow provider="apple" methods={methods} onUpdated={refreshSignInMethods} />
         )}
-        <SignInMethodRow provider="google" methods={methods} onUpdated={() => void loadAccount()} last />
+        <SignInMethodRow provider="google" methods={methods} onUpdated={refreshSignInMethods} last />
       </List>
 
       <SectionHeader title="MARK AI" />

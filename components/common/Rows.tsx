@@ -117,7 +117,8 @@ export function OptionRow({ label, leading, selected, onSelect, last }: {
   );
 }
 
-const settingsSwitchSlot: ViewStyle = { width: 56, alignItems: 'flex-end', justifyContent: 'center' };
+// Match the visible edge of the 16 pt row chevron, whose path sits inside its SVG frame.
+const settingsSwitchSlot: ViewStyle = { width: 56, paddingEnd: 5, alignItems: 'flex-end', justifyContent: 'center' };
 
 export function SettingsSwitch(props: Pick<SwitchProps, 'accessibilityLabel' | 'disabled' | 'onValueChange' | 'value'>) {
   const { colors } = useTheme();

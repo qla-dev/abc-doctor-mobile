@@ -121,6 +121,8 @@ export async function restorePurchases() {
 
 export type PurchaseState = {
   messages: number;
+  paid_messages?: number;
+  daily_messages?: { limit: number; remaining: number; resets_at: string };
   voice_minutes: number;
   subscription_tier: 'basic' | 'pro' | null;
   subscription_expires_at: string | null;

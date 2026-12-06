@@ -508,6 +508,17 @@
     "resetBody": "Ovo briše napredak, sačuvane teme, historiju kvizova, bilješke i raspored ponavljanja. Nije moguće vratiti."
   },
   "store": {
+    "topUp": "Dopuni",
+    "usageTitle": "Potrošnja",
+    "usageRemaining": "Preostalo: {{amount}}",
+    "usageMessagesDetail": "Nakon besplatnih poruka, svaki uspješan odgovor troši jedan plaćeni kredit.",
+    "usageVoiceDetail": "Za svaku započetu minutu uspostavljenog poziva troši se jedna glasovna minuta.",
+    "paidMessagesTitle": "Plaćene poruke",
+    "dailyMessagesTitle": "Besplatne poruke danas",
+    "dailyRemaining": "Preostalo: {{amount}} od {{limit}}",
+    "dailyMessagesDetail": "Prvo se troše besplatne poruke. Obnavljaju se svakog dana u ponoć po UTC-u.",
+    "dailyLinkAccount": "Poveži Google ili Apple račun u profilu za pet besplatnih poruka dnevno.",
+    "dailyReset": "Besplatne poruke se obnavljaju {{time}}.",
     "limitMessagesTitle": "Nemaš više poruka",
     "limitMessagesBody": "Kupi dodatne poruke ili pretplatu za nastavak razgovora.",
     "limitVoiceTitle": "Nemaš više glasovnih minuta",

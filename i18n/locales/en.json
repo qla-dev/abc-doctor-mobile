@@ -503,6 +503,17 @@
     "resetBody": "This erases your progress, bookmarks, quiz history, notes and review schedule. It cannot be undone."
   },
   "store": {
+    "topUp": "Recharge",
+    "usageTitle": "Usage",
+    "usageRemaining": "{{amount}} left",
+    "usageMessagesDetail": "After the free allowance, each successful reply uses one paid credit.",
+    "usageVoiceDetail": "Each started minute of a connected call uses one voice minute.",
+    "paidMessagesTitle": "Paid messages",
+    "dailyMessagesTitle": "Free messages today",
+    "dailyRemaining": "{{amount}} of {{limit}} left",
+    "dailyMessagesDetail": "Free messages are used first. The allowance resets every day at midnight UTC.",
+    "dailyLinkAccount": "Connect Google or Apple in Profile to get five free messages every day.",
+    "dailyReset": "Free messages return {{time}}.",
     "limitMessagesTitle": "You’re out of messages",
     "limitMessagesBody": "Buy more messages or a subscription to keep chatting.",
     "limitVoiceTitle": "You’re out of voice minutes",

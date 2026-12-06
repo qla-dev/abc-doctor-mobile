@@ -843,7 +843,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           onHeight={setBarHeight}
           above={
             <>
-              {creditLimit ? <CreditLimitNotice kind={creditLimit} /> : null}
+              {creditLimit ? <CreditLimitNotice kind={creditLimit} daily={purchaseState?.daily_messages} /> : null}
               {error ? <Text accessibilityRole="alert" style={[styles.error, { paddingHorizontal: 12, paddingBottom: 8 }]}>{error}</Text> : null}
               {conversation && calling ? (
                 <MarkCallBar

@@ -119,6 +119,7 @@ function RootStack() {
             an immersive full-bleed surface, not a themed screen with a tab bar under it. */}
         <Stack.Screen name="chat" options={{ headerShown: false, animation: "slide_from_bottom", animationDuration: 280 }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+        <Stack.Screen name="usage" options={{ presentation: "modal" }} />
         <Stack.Screen name="patient-preference" options={{
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75],

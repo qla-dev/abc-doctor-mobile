@@ -503,6 +503,17 @@
     "resetBody": "Löscht Fortschritt, Lesezeichen, Quiz-Verlauf, Notizen und Wiederholungsplan. Nicht umkehrbar."
   },
   "store": {
+    "topUp": "Aufladen",
+    "usageTitle": "Nutzung",
+    "usageRemaining": "Noch {{amount}}",
+    "usageMessagesDetail": "Nach den Gratisnachrichten kostet jede erfolgreiche Antwort ein Guthaben.",
+    "usageVoiceDetail": "Jede angefangene Minute eines verbundenen Anrufs verbraucht eine Sprachminute.",
+    "paidMessagesTitle": "Bezahlte Nachrichten",
+    "dailyMessagesTitle": "Gratisnachrichten heute",
+    "dailyRemaining": "Noch {{amount}} von {{limit}}",
+    "dailyMessagesDetail": "Gratisnachrichten werden zuerst verbraucht. Das Kontingent wird täglich um Mitternacht UTC erneuert.",
+    "dailyLinkAccount": "Verknüpfe Google oder Apple im Profil, um täglich fünf Gratisnachrichten zu erhalten.",
+    "dailyReset": "Neue Gratisnachrichten ab {{time}}.",
     "limitMessagesTitle": "Du hast keine Nachrichten mehr",
     "limitMessagesBody": "Kaufe weitere Nachrichten oder ein Abonnement, um weiterzuchatten.",
     "limitVoiceTitle": "Du hast keine Sprachminuten mehr",
