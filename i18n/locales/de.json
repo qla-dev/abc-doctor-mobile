@@ -502,6 +502,20 @@
     "signOutFailed": "Abmeldung fehlgeschlagen",
     "resetBody": "Löscht Fortschritt, Lesezeichen, Quiz-Verlauf, Notizen und Wiederholungsplan. Nicht umkehrbar."
   },
+  "voucher": {
+    "title": "Gutschein",
+    "description": "Bestätige den Code, um den Gutschein für dein angemeldetes Konto einzulösen.",
+    "code": "Gutscheincode",
+    "redeem": "Gutschein einlösen",
+    "redeemed": "Gutschein eingelöst",
+    "planReward": "Dein {{plan}}-Tarif ist vom {{start}} bis zum {{end}} verfügbar.",
+    "minutesReward": "Gutgeschriebene Sprachminuten: {{count}}.",
+    "messagesReward": "Gutgeschriebene Nachrichten: {{count}}.",
+    "invalid": "Dieser Gutscheincode ist ungültig.",
+    "used": "Dieser Gutschein wurde bereits eingelöst.",
+    "expired": "Dieser Gutschein ist abgelaufen oder wurde widerrufen.",
+    "failed": "Der Gutschein konnte nicht eingelöst werden. Versuche es erneut."
+  },
   "store": {
     "topUp": "Aufladen",
     "usageTitle": "Nutzung",

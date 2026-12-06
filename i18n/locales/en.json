@@ -502,6 +502,20 @@
     "signOutFailed": "Couldn’t sign out",
     "resetBody": "This erases your progress, bookmarks, quiz history, notes and review schedule. It cannot be undone."
   },
+  "voucher": {
+    "title": "Voucher",
+    "description": "Confirm the code to redeem it on your signed-in account.",
+    "code": "Voucher code",
+    "redeem": "Redeem voucher",
+    "redeemed": "Voucher redeemed",
+    "planReward": "Your {{plan}} plan is available from {{start}} through {{end}}.",
+    "minutesReward": "{{count}} voice minutes added.",
+    "messagesReward": "{{count}} message credits added.",
+    "invalid": "This voucher code is invalid.",
+    "used": "This voucher has already been redeemed.",
+    "expired": "This voucher has expired or was revoked.",
+    "failed": "The voucher could not be redeemed. Try again."
+  },
   "store": {
     "topUp": "Recharge",
     "usageTitle": "Usage",

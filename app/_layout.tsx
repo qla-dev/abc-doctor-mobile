@@ -25,6 +25,7 @@ import { useOTAUpdate } from '@/hooks/useOTAUpdate';
 import { useLearningXpSync } from '@/hooks/useDailyChallenge';
 import { useStudyReminderNavigation } from '@/hooks/useStudyReminderNavigation';
 import { useStudyReminderSchedule } from '@/hooks/useStudyReminderSchedule';
+import { useVoucherLink } from '@/hooks/useVoucherLink';
 import '@/i18n';
 import { useLiquidGlassActive } from '@/lib/nativeTabBarPreference';
 import { createNativeHeaderIconButtonItem } from '@/lib/nativeHeaderItems';
@@ -120,6 +121,7 @@ function RootStack() {
         <Stack.Screen name="chat" options={{ headerShown: false, animation: "slide_from_bottom", animationDuration: 280 }} />
         <Stack.Screen name="settings" options={{ presentation: "modal" }} />
         <Stack.Screen name="usage" options={{ presentation: "modal" }} />
+        <Stack.Screen name="voucher" options={{ presentation: "modal" }} />
         <Stack.Screen name="patient-preference" options={{
           presentation: 'formSheet',
           sheetAllowedDetents: [0.75],
@@ -139,6 +141,7 @@ function RootStack() {
 function AuthGate() {
   const { authenticated, ready, user } = useAuth();
   useOTAUpdate();
+  useVoucherLink(ready && authenticated);
   useLearningXpSync(authenticated ? user?.id : undefined);
   useStudyReminderSchedule(ready, authenticated ? user?.id : undefined);
 

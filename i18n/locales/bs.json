@@ -507,6 +507,20 @@
     "signOutFailed": "Odjava nije uspjela",
     "resetBody": "Ovo briše napredak, sačuvane teme, historiju kvizova, bilješke i raspored ponavljanja. Nije moguće vratiti."
   },
+  "voucher": {
+    "title": "Vaučer",
+    "description": "Potvrdi kod da iskoristiš vaučer na računu na koji si prijavljen/a.",
+    "code": "Kod vaučera",
+    "redeem": "Iskoristi vaučer",
+    "redeemed": "Vaučer je iskorišten",
+    "planReward": "Paket {{plan}} dostupan je od {{start}} do {{end}}.",
+    "minutesReward": "Dodano glasovnih minuta: {{count}}.",
+    "messagesReward": "Dodano kredita za poruke: {{count}}.",
+    "invalid": "Kod vaučera nije važeći.",
+    "used": "Vaučer je već iskorišten.",
+    "expired": "Vaučer je istekao ili je povučen.",
+    "failed": "Vaučer se nije mogao iskoristiti. Pokušaj ponovo."
+  },
   "store": {
     "topUp": "Dopuni",
     "usageTitle": "Potrošnja",
