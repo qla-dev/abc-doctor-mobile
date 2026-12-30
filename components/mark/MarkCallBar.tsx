@@ -36,7 +36,7 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
   /** Each completed turn, both sides, the moment it comes back transcribed. */
   onTurn: (role: 'user' | 'assistant', text: string, itemId?: string) => void;
   onClose: (error?: string) => void;
-  onDrainReady?: (drain: (() => Promise<void>) | null) => void;
+  onDrainReady?: (drain: (() => Promise<boolean>) | null) => void;
   /** For a screen that is dark whatever the system theme says — the simulator is one. */
   forceDark?: boolean;
 }) {
@@ -80,11 +80,11 @@ export function MarkCallBar({ conversationId, onTurn, onClose, onDrainReady, pra
     onDrainReady?.(async () => {
       const [complete] = await Promise.all([session.current?.finish() ?? true, settleDuration.current?.()]);
       await Mark.flushTranscripts(conversationId);
-      if (!complete && practice) await Practice.event(conversationId, `gap_${Date.now()}`, { kind: 'action', description: i18n.t('voice.transcriptIncomplete') });
       closeNow.current();
+      return complete;
     });
     return () => onDrainReady?.(null);
-  }, [conversationId, onDrainReady, practice]);
+  }, [conversationId, onDrainReady]);
   const breath = useSharedValue(0);
 
   useEffect(() => {

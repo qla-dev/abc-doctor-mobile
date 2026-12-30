@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MessageSquare, Mic } from 'lucide-react-native';
+import { ReviewBadge } from '@/components/mark/ReviewBadge';
 import { useTheme } from '@/theme/ThemeProvider';
 import { catalogTopicTitle, skillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
@@ -94,10 +95,11 @@ export function MarkHistorySheet({ open, onClose, activeId, onSelect }: {
                   {thread.patient?.name ?? (thread.title && thread.title !== thread.skill?.name ? catalogTopicTitle(t, thread.title) : thread.skill ? skillName(t, thread.skill) : t('ai.title'))}
                 </Text>
                 <Text numberOfLines={1} style={styles.meta}>
-                  {thread.patient ? t('skills.patient_simulator') : thread.skill ? skillName(t, thread.skill) : undefined}
+                  {thread.is_practice ? t('ai.practiceTitle') : thread.patient ? t('skills.patient_simulator') : thread.skill ? skillName(t, thread.skill) : undefined}
                 </Text>
               </View>
               {/* The clock alone: a list of threads from today does not need the date on each row. */}
+              {thread.review_status === 'completed' ? <ReviewBadge /> : null}
               <Text style={styles.time}>{thread.last_message_at?.slice(11, 16) ?? ''}</Text>
             </Pressable>
           );

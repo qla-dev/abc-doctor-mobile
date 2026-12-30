@@ -426,6 +426,10 @@
     "summary": "{{age}} {{gender}}, {{specialty}}"
   },
   "sim": {
+    "reviewCase": "Review",
+    "reviewPrompt": "End this session and review your performance?",
+    "showReview": "Show review",
+    "reviewed": "Reviewed",
     "finishAndReview": "Finish and review",
     "hintTitle": "Hint",
     "hintDescription": "Choose what you want help with. The hint will appear in the conversation and guide your next step.",
@@ -576,9 +580,6 @@
     "monthlyAmount": "{{amount}} per month",
     "tierAllowance": "{{messages}} + {{minutes}} per month",
     "priority": "Priority support",
-    "recharge": "Quick admin recharge",
-    "rechargeAmount": "+{{messages}} and +{{minutes}}",
-    "rechargeFailed": "Recharge failed.",
     "buyCredits": "Buy credits"
   },
   "auth": {

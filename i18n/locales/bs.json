@@ -431,6 +431,10 @@
     "summary": "{{age}} {{gender}}, {{specialty}}"
   },
   "sim": {
+    "reviewCase": "Reviziraj",
+    "reviewPrompt": "Želiš li završiti vježbu i pregledati rezultate?",
+    "showReview": "Prikaži pregled",
+    "reviewed": "Pregledano",
     "finishAndReview": "Završi i pregledaj",
     "hintTitle": "Naznaka",
     "hintDescription": "Odaberi u čemu želiš pomoć. Naznaka će se prikazati u razgovoru i usmjeriti te na sljedeći korak.",
@@ -581,9 +585,6 @@
     "monthlyAmount": "{{amount}} mjesečno",
     "tierAllowance": "{{messages}} + {{minutes}} mjesečno",
     "priority": "Prioritetna podrška",
-    "recharge": "Brza administratorska dopuna",
-    "rechargeAmount": "+{{messages}} i +{{minutes}}",
-    "rechargeFailed": "Dopuna nije uspjela.",
     "buyCredits": "Kupi kredite",
     "messageCount_few": "{{count}} poruke",
     "minuteCount_few": "{{count}} minute"

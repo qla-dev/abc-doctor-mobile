@@ -42,6 +42,7 @@ export type MarkMessage = {
 export type MarkConversation = {
   id: number;
   is_practice?: boolean;
+  review_status?: 'active' | 'evaluating' | 'evaluation_failed' | 'completed' | null;
   mark_skill_id: number;
   /** Input modality used when this thread was created. */
   modality: Modality;

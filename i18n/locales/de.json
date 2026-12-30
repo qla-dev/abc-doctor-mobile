@@ -426,6 +426,10 @@
     "summary": "{{age}} {{gender}}, {{specialty}}"
   },
   "sim": {
+    "reviewCase": "Auswerten",
+    "reviewPrompt": "Übung beenden und deine Leistung auswerten?",
+    "showReview": "Auswertung anzeigen",
+    "reviewed": "Ausgewertet",
     "finishAndReview": "Beenden und auswerten",
     "hintTitle": "Hinweis",
     "hintDescription": "Wähle, wobei du Hilfe möchtest. Der Hinweis erscheint im Gespräch und hilft dir beim nächsten Schritt.",
@@ -576,9 +580,6 @@
     "monthlyAmount": "{{amount}} pro Monat",
     "tierAllowance": "{{messages}} + {{minutes}} pro Monat",
     "priority": "Bevorzugter Support",
-    "recharge": "Admin-Schnellaufladung",
-    "rechargeAmount": "+{{messages}} und +{{minutes}}",
-    "rechargeFailed": "Aufladen fehlgeschlagen.",
     "buyCredits": "Guthaben kaufen"
   },
   "auth": {

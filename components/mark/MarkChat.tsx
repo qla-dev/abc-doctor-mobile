@@ -68,6 +68,10 @@ type Pending = MarkMessage & { pending: 'sending' | 'failed' | 'local' };
 /** How far off the end still counts as being at it, before the thread stops following itself. */
 const AT_BOTTOM = 100;
 
+function isReviewCommand(body: string) {
+  return /^(?:zavr[šs]i\s+provjeru|finish\s+review|prüfung\s+beenden)[.!?]*$/iu.test(body.trim());
+}
+
 
 /** Appends stored messages, skipping any already held — a reload can race a save in flight. */
 function merge(current: MarkMessage[], arriving: MarkMessage[]): MarkMessage[] {
@@ -143,11 +147,14 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const creditLimit = noMessages && noVoice ? 'both' : noMessages ? 'messages' : noVoice ? 'voice' : null;
 
   const [conversation, setConversation] = useState<MarkConversation | null>(null);
-  const caseTimerEndsAt = conversation ? conversationStorage.getNumber(conversationKey(caseTimerKey(conversation.id))) : undefined;
+  const reviewable = Boolean(conversation?.patient || conversation?.is_practice);
+  const ended = Boolean(conversation?.review_status && conversation.review_status !== 'active');
+  const [finishing, setFinishing] = useState(false);
+  const caseTimerEndsAt = conversation && !ended && !finishing ? conversationStorage.getNumber(conversationKey(caseTimerKey(conversation.id))) : undefined;
   const [messages, setMessages] = useState<MarkMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
-  const canType = conversation?.skill?.supports_text ?? true;
-  const canUseVoice = conversation?.skill?.supports_voice ?? true;
+  const canType = !ended && !finishing && (conversation?.skill?.supports_text ?? true);
+  const canUseVoice = !ended && !finishing && (conversation?.skill?.supports_voice ?? true);
   const activeScreen = useRef(true);
   const changeDraft = useCallback((text: string) => {
     setDraft(text);
@@ -178,8 +185,8 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const nextPendingId = useRef(-1);
 
   /** The call, when there is one. It runs over the thread rather than in place of it. */
-  const drainCall = useRef<(() => Promise<void>) | null>(null);
-  const registerDrain = useCallback((drain: (() => Promise<void>) | null) => { drainCall.current = drain; }, []);
+  const drainCall = useRef<(() => Promise<boolean>) | null>(null);
+  const registerDrain = useCallback((drain: (() => Promise<boolean>) | null) => { drainCall.current = drain; }, []);
   const [calling, setCalling] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
@@ -187,7 +194,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   /** What Mark can be, for the sheet behind the plus in the composer. */
   const [skills, setSkills] = useState<MarkSkill[]>([]);
   const [skillsOpen, setSkillsOpen] = useState(false);
-  const [composerDetails, setComposerDetails] = useState<{ title: string; description: string } | null>(null);
+  const [composerDetails, setComposerDetails] = useState<{ title: string; description: string; action?: 'timer' | 'review' } | null>(null);
   const [symptomsOpen, setSymptomsOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -497,7 +504,8 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
    */
   const submit = useCallback((body: string, modality: Modality, quizQuestion = false, automaticPrompt = false) => {
     const accepts = modality === 'voice' ? canUseVoice : canType;
-    if (!body || busy || quizSending.current || openingThread.current || calling || noMessages || !accepts || pending.some(item => item.pending !== 'local')) return false;
+    if (noMessages && !(reviewable && isReviewCommand(body))) return false;
+    if (!body || busy || quizSending.current || openingThread.current || calling || !accepts || pending.some(item => item.pending !== 'local')) return false;
     if (conversation) {
       void deliver(queue('user', body, modality, 'sending', conversation.id, {
         quiz_question: quizQuestion, automatic_prompt: automaticPrompt,
@@ -509,7 +517,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     // empty chat does not make you pick something before it will listen.
     void startSkill('consultant', modality, body);
     return true;
-  }, [busy, calling, canType, canUseVoice, conversation, deliver, noMessages, queue, startSkill, pending]);
+  }, [busy, calling, canType, canUseVoice, conversation, deliver, noMessages, reviewable, queue, startSkill, pending]);
 
   const send = useCallback(() => {
     if (submit(draft.trim(), canType ? 'text' : 'voice')) changeDraft('');
@@ -518,10 +526,37 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   // The server stores one case per conversation, including when reopened from history.
   const patient = conversation?.patient ?? null;
   const activeSkill = conversation?.skill ?? skills.find(skill => skill.id === conversation?.mark_skill_id);
+  const finishDisabled = busy || starting || finishing || pending.some(item => item.pending !== 'local');
+  const review = async () => {
+    if (!conversation || !reviewable || finishDisabled) return;
+    const id = conversation.id;
+    const timerKey = conversationKey(caseTimerKey(id));
+    setComposerDetails(null);
+    setError(null);
+    setFinishing(true);
+    try {
+      if (!ended) {
+        cancelRecording();
+        const transcriptComplete = await drainCall.current?.();
+        setCalling(false);
+        await Practice.finish(id, transcriptComplete);
+        setConversation(current => current?.id === id ? { ...current, review_status: 'evaluating' } : current);
+      }
+      conversationStorage.remove(timerKey);
+      if (activeScreen.current && threadId.current === id) {
+        router.push({ pathname: '/practice', params: { conversationId: String(id) } });
+      }
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setFinishing(false);
+    }
+  };
+  const reviewLabel = t(ended ? 'sim.showReview' : 'sim.reviewCase');
   const skillLabel = patient ? t('sim.symptoms') : conversation?.is_practice ? t('sim.practiceDetails') : (activeSkill ? skillName(t, activeSkill) : t('ai.title'));
-  const openComposerDetails = (title: string, description: string) => {
+  const openComposerDetails = (title: string, description: string, action?: 'timer' | 'review') => {
     bar.current?.blur();
-    setComposerDetails({ title, description });
+    setComposerDetails({ title, description, action });
   };
   const openSkillDetails = () => {
     if (!conversation) {
@@ -638,7 +673,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     if (generateNext !== '1' || continuedStudy.current || studyFinished || !latestQuiz || !studyLabel) return;
     if (submit(nextStudyLabel, 'text', true, true)) continuedStudy.current = true;
   }, [generateNext, latestQuiz, nextStudyLabel, studyFinished, studyLabel, submit]);
-  const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !seen.current.has(latest.id) ? latest.id : null;
+  const landing = latest && latest.role !== 'user' && !latest.meta?.quiz && !latest.meta?.review_confirmation && !seen.current.has(latest.id) ? latest.id : null;
   const typing = landing ?? typingId;
 
   useEffect(() => {
@@ -749,6 +784,16 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
                   </View>
                 );
               }
+              if (message.role === 'assistant' && message.meta?.review_confirmation) {
+                return (
+                  <View key={message.id} style={[styles.answer, { gap: 10 }]}>
+                    <Text style={styles.hisText}>{message.body}</Text>
+                    {latest?.id === message.id && reviewable && !ended ? (
+                      <AppButton label={t('sim.finishAndReview')} disabled={finishDisabled} loading={finishing} onPress={review} glass rounded />
+                    ) : null}
+                  </View>
+                );
+              }
               // You wrote your own turns, so there is nothing left to reveal about them.
               const mine = message.role === 'user';
               // A finding is not a turn. It is what you saw, so it sits down the middle.
@@ -809,7 +854,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         <MarkComposer
           value={draft}
           onChangeText={changeDraft}
-          allowText={(canType || Boolean(draft)) && (!conversationId || Boolean(conversation))}
+          allowText={!ended && !finishing && (canType || Boolean(draft)) && (!conversationId || Boolean(conversation))}
           dictation={canUseVoice && !noMessages && !calling ? {
             ...dictation,
             start: () => { bar.current?.blur(); setError(null); dictation.start(); },
@@ -820,25 +865,27 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           onSkills={patient ? () => setSymptomsOpen(true) : conversation?.is_practice ? () => setPracticeOpen(true) : openSkills}
           onSkillDetails={openSkillDetails}
           skillLabel={skillLabel}
-          modePills={studyLabel || caseTimerEndsAt || startOption === 'quick' || caseDifficulty ? (
+          modePills={reviewable || studyLabel || caseTimerEndsAt || startOption === 'quick' || caseDifficulty ? (
             <>
               {studyLabel ? (
                 <MarkComposerPill label={studyLabel} onPress={() => openComposerDetails(studyLabel, t(testPlan ? `quiz.testSetup.${testPlan.mode}` : `quiz.modeDetails.${studyKind}`))} />
               ) : null}
-              {caseTimerEndsAt ? (
-                <CaseTimer key={caseTimerEndsAt} endsAt={caseTimerEndsAt} onDetails={() => openComposerDetails(t('setup.timer'), t('setup.timerDescription'))} />
-              ) : null}
-              {startOption === 'quick' ? (
+              {reviewable ? (
+                <MarkComposerPill label={reviewLabel} onPress={() => ended ? void review() : openComposerDetails(reviewLabel, t('sim.reviewPrompt'), 'review')} />
+              ) : startOption === 'quick' ? (
                 <MarkComposerPill label={t('setup.quickStart')} onPress={() => openComposerDetails(t('setup.quickStart'), t('setup.quickStartDescription'))} />
               ) : null}
-              {caseDifficulty ? (
+              {caseTimerEndsAt ? (
+                <CaseTimer key={caseTimerEndsAt} endsAt={caseTimerEndsAt} onDetails={() => openComposerDetails(t('setup.timer'), t('setup.timerDescription'), reviewable ? 'timer' : undefined)} />
+              ) : null}
+              {!reviewable && caseDifficulty ? (
                 <MarkComposerPill label={t(`setup.${caseDifficulty}`)} onPress={() => openComposerDetails(t(`setup.${caseDifficulty}`), t(`setup.difficultyDetails.${caseDifficulty}`))} />
               ) : null}
             </>
           ) : undefined}
           busy={busy || starting || Boolean(conversationId && !conversation)}
           disabled={calling || pending.some(item => item.pending !== 'local')}
-          canSend={!noMessages}
+          canSend={!ended && !finishing && (!noMessages || (reviewable && isReviewCommand(draft)))}
           canSpeak={canUseVoice && !noVoice && !calling}
           onHeight={setBarHeight}
           above={
@@ -889,7 +936,12 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           {composerDetails?.description}
         </Text>
         <SheetContentFooter>
-          <AppButton label={t('common.ok')} onPress={() => setComposerDetails(null)} full glass rounded />
+          {composerDetails?.action ? (
+            <AppButton label={composerDetails.action === 'timer' ? t('sim.finishAndReview') : reviewLabel}
+              onPress={review} disabled={finishDisabled} loading={finishing} full glass rounded />
+          ) : (
+            <AppButton label={t('common.ok')} onPress={() => setComposerDetails(null)} full glass rounded />
+          )}
         </SheetContentFooter>
       </CustomBottomSheet>
 
@@ -907,13 +959,6 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           onClose={() => setPracticeOpen(false)}
           conversationId={conversation.id}
           workflowName={conversation.title}
-          finishDisabled={busy || starting || pending.some(item => item.pending !== 'local')}
-          onFinish={async () => {
-            cancelRecording();
-            await drainCall.current?.();
-            setCalling(false);
-            await Practice.finish(conversation.id);
-          }}
         />
       ) : null}
 

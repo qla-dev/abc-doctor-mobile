@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ClipboardList, Layers, MessageSquare, Mic, Play, Sparkles } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { ReviewBadge } from '@/components/mark/ReviewBadge';
 import { useTheme } from '@/theme/ThemeProvider';
 import { catalogTopicTitle, skillName as localizedSkillName } from '@/i18n/catalogText';
 import { useLanguage } from '@/context/LanguageContext';
@@ -97,7 +98,7 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
               ? formatDateLabel(toDateString(new Date(thread.last_message_at)), t, localeFor(language))
               : null;
             const spoken = thread.modality === 'voice';
-            const skillName = thread.patient ? t('skills.patient_simulator') : thread.skill ? localizedSkillName(t, thread.skill) : undefined;
+            const skillName = thread.is_practice ? t('ai.practiceTitle') : thread.patient ? t('skills.patient_simulator') : thread.skill ? localizedSkillName(t, thread.skill) : undefined;
             const title = thread.title && thread.title !== thread.skill?.name ? catalogTopicTitle(t, thread.title) : skillName;
             const format = studyKindFromContext(thread.context);
             const plan = testPlanFromContext(thread.context);
@@ -113,7 +114,7 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
                   {kind === 'flashcards' ? <Layers size={19} color={colors.blue} /> : kind ? <ClipboardList size={19} color={colors.blue} /> : spoken
                     ? <Mic size={19} color={colors.indigo} />
                     : <MessageSquare size={19} color={colors.blue} />}
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.title} numberOfLines={1}>
                       {thread.patient?.name ?? title ?? `#${thread.id}`}
                     </Text>
@@ -124,7 +125,8 @@ function HistoryList({ kind }: { kind?: StudyKind }) {
                   {kind ? <View accessible accessibilityLabel={finished ? `${t('quiz.setFinished')} · ${count}/${target}` : undefined}>
                     <Badge label={`${count ?? '—'}/${target}`} tone={finished ? 'green' : 'muted'} />
                   </View>
-                    : <Badge label={spoken ? t('setup.modeVoice') : t('setup.modeText')} tone={spoken ? 'indigo' : 'blue'} />}
+                    : <View><Badge label={spoken ? t('setup.modeVoice') : t('setup.modeText')} tone={spoken ? 'indigo' : 'blue'} /></View>}
+                  {thread.review_status === 'completed' ? <ReviewBadge /> : null}
                 </View>
             );
 

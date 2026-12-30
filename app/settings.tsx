@@ -1,8 +1,8 @@
 import { useAuth } from '@/context/AuthContext';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChartNoAxesCombined, Crown, Layers, Mail, MessageCircle, Mic, Moon, Plus, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
+import { ChartNoAxesCombined, Crown, Layers, Mail, MessageCircle, Mic, Moon, Smartphone, Sun, UserRound, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -23,7 +23,6 @@ import type { ThemeMode } from '@/theme/colors';
 import { MESSAGE_PRODUCTS, SUBSCRIPTION_PRODUCTS, VOICE_PRODUCTS } from '@/lib/purchases';
 import { localeFor } from '@/lib/dateLabel';
 import { activeSubscriptionTier, priceLabel, useStorePrices, usePurchaseState, useInvalidatePurchaseState } from '@/hooks/usePurchases';
-import { apiRequest } from '@/lib/api';
 import { useAppPreferencesStore } from '@/stores/appPreferencesStore';
 import { canUseLiquidGlass } from '@/lib/liquidGlass';
 import { playClickSound } from '@/lib/sound';
@@ -105,7 +104,6 @@ export default function SettingsScreen() {
   const glassEnabled = useAppPreferencesStore(s => s.liquidGlassTabBarEnabled);
   const setGlassEnabled = useAppPreferencesStore(s => s.setLiquidGlassTabBarEnabled);
   const glassAvailable = canUseLiquidGlass();
-  const [recharging, setRecharging] = useState(false);
   const g = createGlobalStyles(colors);
   const [studyRevision, refreshStudy] = useState(0);
   const [account, setAccount] = useState<AccountInfo | null>(null);
@@ -150,20 +148,6 @@ export default function SettingsScreen() {
   const openStore = (route: '/store/messages' | '/store/voice' | '/store/subscription') => {
     void playClickSound();
     router.push(route);
-  };
-  const recharge = async () => {
-    if (recharging) return;
-    void playClickSound();
-    setRecharging(true);
-    try {
-      await apiRequest('/purchases/recharge', { method: 'POST' });
-      invalidatePurchases();
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
-      Alert.alert(t('common.error'), t('store.rechargeFailed'));
-    } finally {
-      setRecharging(false);
-    }
   };
 
   return (
@@ -258,15 +242,6 @@ export default function SettingsScreen() {
         </AppCard>
       )}
       <List>
-        <SettingsRow
-          label={t('store.recharge')}
-          labelColor={colors.red}
-          description={t('store.rechargeAmount', { messages: t('store.messageCount', { count: 100 }), minutes: t('store.minuteCount', { count: 100 }) })}
-          leading={recharging ? <ActivityIndicator size="small" color={colors.red} /> : <Plus size={18} color={colors.red} />}
-          tileStyle={{ backgroundColor: colors.red + '18' }}
-          onPress={() => void recharge()}
-          disabled={recharging}
-        />
         <SettingsRow
           label={t('store.messages')}
           description={t('store.fromPrice', { price: startingPrice(MESSAGE_PRODUCTS[0]) })}

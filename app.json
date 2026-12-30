@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABC Doctors",
     "slug": "abc-doctor-mobile",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -22,7 +22,7 @@
           "group.abc.qla.dev"
         ]
       },
-      "buildNumber": "18",
+      "buildNumber": "20",
       "bitcode": false
     },
     "android": {
@@ -48,14 +48,6 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/2ee99cf3-4493-4d83-a927-cd3c76c190fe",
-      "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 5000
     },
     "web": {
       "favicon": "./assets/favicon.png"

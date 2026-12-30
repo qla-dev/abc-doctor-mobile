@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
-  MessageCircle, CheckCircle, XCircle, AlertTriangle, Award, RefreshCw,
+  MessageCircle, XCircle, AlertTriangle, Award, RefreshCw,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Practice, type Attempt } from '@/services/practice';
@@ -85,7 +85,7 @@ function PracticeEncounter({ id }: { id: number }) {
 
   return (
     <View style={g.screen}>
-      <Stack.Screen options={{ title: t('ai.practiceTitle') }} />
+      <Stack.Screen options={{ title: t(attempt && attempt.status !== 'active' ? 'sim.showReview' : 'ai.practiceTitle') }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={g.headerScrollContent}
@@ -119,14 +119,6 @@ function PracticeEncounter({ id }: { id: number }) {
                     void Haptics.selectionAsync();
                     router.push({ pathname: '/mark', params: { conversationId: String(id), practice: '1' } });
                   }}
-                  full
-                />
-                <AppButton
-                  label={t(busy ? 'sim.finishingPractice' : 'sim.finishAndReview')}
-                  tone="dark"
-                  icon={busy ? <ActivityIndicator size="small" /> : <CheckCircle size={18} color={colors.text} />}
-                  disabled={busy}
-                  onPress={() => void finish()}
                   full
                 />
               </>

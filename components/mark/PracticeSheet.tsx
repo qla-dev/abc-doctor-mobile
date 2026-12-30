@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Award, CheckCircle, ChevronRight } from 'lucide-react-native';
+import { Award, ChevronRight } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLanguage } from '@/context/LanguageContext';
@@ -9,18 +9,15 @@ import { CONTENT_SNAP_POINTS, CustomBottomSheet, SheetContentFooter } from '@/co
 import { AppButton } from '@/components/common/AppButton';
 import { Practice, type Attempt } from '@/services/practice';
 
-export function PracticeSheet({ open, onClose, conversationId, workflowName, onFinish, finishDisabled }: {
+export function PracticeSheet({ open, onClose, conversationId, workflowName }: {
   open: boolean;
   onClose: () => void;
   conversationId: number;
   workflowName: string | null;
-  onFinish: () => Promise<void>;
-  finishDisabled: boolean;
 }) {
   const { colors } = useTheme();
   const { t } = useLanguage();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
-  const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -39,21 +36,6 @@ export function PracticeSheet({ open, onClose, conversationId, workflowName, onF
     onClose();
     router.push({ pathname: '/practice', params: { conversationId: String(conversationId) } });
   }, [conversationId, onClose]);
-
-  const finish = async () => {
-    if (finishing || finishDisabled) return;
-    setFinishing(true);
-    setError('');
-    void Haptics.selectionAsync();
-    try {
-      await onFinish();
-      goToFull();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setFinishing(false);
-    }
-  };
 
   const styles = StyleSheet.create({
     workflow: { backgroundColor: colors.blue + '12', borderRadius: 12, padding: 12, marginBottom: 14, gap: 4 },
@@ -96,21 +78,10 @@ export function PracticeSheet({ open, onClose, conversationId, workflowName, onF
         ) : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <SheetContentFooter>
-          {attempt?.status === 'active' ? (
-            <AppButton
-              label={t(finishing ? 'sim.finishingPractice' : 'sim.finishPractice')}
-              onPress={() => void finish()}
-              disabled={finishDisabled}
-              loading={finishing}
-              icon={<CheckCircle size={18} color="#FFF" />}
-              glass rounded full
-            />
-          ) : null}
           {attempt ? (
             <AppButton
               label={t('sim.practiceDetails')}
               onPress={goToFull}
-              disabled={finishing}
               tone={attempt.status === 'active' ? 'secondary' : 'primary'}
               trailingIcon={<ChevronRight size={16} color={attempt.status === 'active' ? colors.text : '#FFF'} />}
               glass rounded full

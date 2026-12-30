@@ -21,7 +21,6 @@ import { AuthScreen } from '@/components/auth/AuthScreen';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { StreakSheetProvider } from '@/components/common/StreakSheet';
 import { configurePurchases, purchasesAvailable, identifyUser } from '@/lib/purchases';
-import { useOTAUpdate } from '@/hooks/useOTAUpdate';
 import { useLearningXpSync } from '@/hooks/useDailyChallenge';
 import { useStudyReminderNavigation } from '@/hooks/useStudyReminderNavigation';
 import { useStudyReminderSchedule } from '@/hooks/useStudyReminderSchedule';
@@ -140,7 +139,6 @@ function RootStack() {
 
 function AuthGate() {
   const { authenticated, ready, user } = useAuth();
-  useOTAUpdate();
   useVoucherLink(ready && authenticated);
   useLearningXpSync(authenticated ? user?.id : undefined);
   useStudyReminderSchedule(ready, authenticated ? user?.id : undefined);
