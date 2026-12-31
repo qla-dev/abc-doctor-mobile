@@ -544,7 +544,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
       }
       conversationStorage.remove(timerKey);
       if (activeScreen.current && threadId.current === id) {
-        router.push({ pathname: '/practice', params: { conversationId: String(id) } });
+        router.push({ pathname: '/review/[id]', params: { id: String(id) } });
       }
     } catch (error) {
       setError((error as Error).message);
@@ -870,9 +870,9 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
               {studyLabel ? (
                 <MarkComposerPill label={studyLabel} onPress={() => openComposerDetails(studyLabel, t(testPlan ? `quiz.testSetup.${testPlan.mode}` : `quiz.modeDetails.${studyKind}`))} />
               ) : null}
-              {reviewable ? (
+              {reviewable && !caseTimerEndsAt && !finishing ? (
                 <MarkComposerPill label={reviewLabel} onPress={() => ended ? void review() : openComposerDetails(reviewLabel, t('sim.reviewPrompt'), 'review')} />
-              ) : startOption === 'quick' ? (
+              ) : !reviewable && startOption === 'quick' ? (
                 <MarkComposerPill label={t('setup.quickStart')} onPress={() => openComposerDetails(t('setup.quickStart'), t('setup.quickStartDescription'))} />
               ) : null}
               {caseTimerEndsAt ? (
