@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import {
@@ -36,35 +36,48 @@ export function PracticeEncounter({ id, review = false }: { id: number; review?:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const refresh = useCallback(async () => {
-    try {
-      setAttempt(await Practice.attempt(id));
-      setError('');
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [id]);
+  const [reload, setReload] = useState(0);
+  const [stalled, setStalled] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let focused = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = Date.now() + 180_000;
+    setError('');
+    setStalled(false);
+    const refresh = async () => {
+      try {
+        const current = await Practice.attempt(id);
+        if (!focused) return;
+        setAttempt(current);
+        if (current.status === 'evaluating') {
+          if (Date.now() >= deadline) setStalled(true);
+          else timer = setTimeout(refresh, 3000);
+        }
+      } catch (e) {
+        if (focused) setError((e as Error).message);
+      }
+    };
+    void refresh();
+    return () => {
+      focused = false;
+      clearTimeout(timer);
+    };
+  }, [id, reload]));
 
-  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
-
-  useEffect(() => {
-    if (attempt?.status !== 'evaluating' && !(review && attempt?.status === 'active')) return;
-    const timer = setInterval(() => void refresh(), 3000);
-    return () => clearInterval(timer);
-  }, [attempt?.status, refresh, review]);
-
-  const run = async (task: () => Promise<unknown>) => {
+  const finish = async () => {
+    if (busy) return;
     setBusy(true);
     setError('');
-    try { await task(); }
+    try {
+      await Practice.finish(id);
+      setReload(value => value + 1);
+    }
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
 
-  const finish = () =>
-    run(async () => { await Practice.finish(id); await refresh(); });
-
   const report = attempt?.report;
+  const retryable = stalled || attempt?.status === 'evaluation_failed' || (review && attempt?.status === 'active');
   const timerEndsAt = conversationStorage.getNumber(conversationKey(caseTimerKey(id)));
 
   return (
@@ -82,7 +95,7 @@ export function PracticeEncounter({ id, review = false }: { id: number; review?:
               <AlertTriangle size={18} color={colors.red} />
               <Text style={[s.errorText, { color: colors.red }]}>{error}</Text>
             </View>
-            <AppButton label={t('common.retry')} tone="danger" onPress={() => void refresh()} full />
+            <AppButton label={t('common.retry')} tone="danger" onPress={() => setReload(value => value + 1)} full />
           </AppCard>
         ) : null}
 
@@ -109,7 +122,7 @@ export function PracticeEncounter({ id, review = false }: { id: number; review?:
               </>
             ) : null}
 
-            {attempt.status === 'evaluating' || (review && attempt.status === 'active') ? (
+            {!error && attempt.status === 'evaluating' && !stalled ? (
               <AppCard>
                 <View style={s.evaluatingRow}>
                   <ActivityIndicator color={colors.blue} />
@@ -118,7 +131,7 @@ export function PracticeEncounter({ id, review = false }: { id: number; review?:
               </AppCard>
             ) : null}
 
-            {attempt.status === 'evaluation_failed' ? (
+            {!error && retryable ? (
               <AppCard>
                 <View style={s.errorRow}>
                   <XCircle size={18} color={colors.red} />
@@ -132,6 +145,7 @@ export function PracticeEncounter({ id, review = false }: { id: number; review?:
                     tone="danger"
                     icon={<RefreshCw size={16} color={colors.red} />}
                     disabled={busy}
+                    loading={busy}
                     onPress={() => void finish()}
                     full
                   />

@@ -150,6 +150,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const reviewable = Boolean(conversation?.patient || conversation?.is_practice);
   const ended = Boolean(conversation?.review_status && conversation.review_status !== 'active');
   const [finishing, setFinishing] = useState(false);
+  const reviewInFlight = useRef(false);
   const caseTimerEndsAt = conversation && !ended && !finishing ? conversationStorage.getNumber(conversationKey(caseTimerKey(conversation.id))) : undefined;
   const [messages, setMessages] = useState<MarkMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
@@ -528,7 +529,8 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
   const activeSkill = conversation?.skill ?? skills.find(skill => skill.id === conversation?.mark_skill_id);
   const finishDisabled = busy || starting || finishing || pending.some(item => item.pending !== 'local');
   const review = async () => {
-    if (!conversation || !reviewable || finishDisabled) return;
+    if (!conversation || !reviewable || finishDisabled || reviewInFlight.current) return;
+    reviewInFlight.current = true;
     const id = conversation.id;
     const timerKey = conversationKey(caseTimerKey(id));
     setComposerDetails(null);
@@ -539,8 +541,8 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
         cancelRecording();
         const transcriptComplete = await drainCall.current?.();
         setCalling(false);
-        await Practice.finish(id, transcriptComplete);
-        setConversation(current => current?.id === id ? { ...current, review_status: 'evaluating' } : current);
+        const status = await Practice.finish(id, transcriptComplete);
+        setConversation(current => current?.id === id ? { ...current, review_status: status } : current);
       }
       conversationStorage.remove(timerKey);
       if (activeScreen.current && threadId.current === id) {
@@ -549,6 +551,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
     } catch (error) {
       setError((error as Error).message);
     } finally {
+      reviewInFlight.current = false;
       setFinishing(false);
     }
   };
@@ -883,7 +886,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
               ) : null}
             </>
           ) : undefined}
-          busy={busy || starting || Boolean(conversationId && !conversation)}
+          busy={busy || starting || finishing || Boolean(conversationId && !conversation)}
           disabled={calling || pending.some(item => item.pending !== 'local')}
           canSend={!ended && !finishing && (!noMessages || (reviewable && isReviewCommand(draft)))}
           canSpeak={canUseVoice && !noVoice && !calling}
@@ -891,6 +894,7 @@ const MarkChatContent = forwardRef<MarkChatHandle, MarkChatProps>(function MarkC
           above={
             <>
               {creditLimit ? <CreditLimitNotice kind={creditLimit} daily={purchaseState?.daily_messages} /> : null}
+              {finishing ? <Text style={{ color: colors.muted, paddingHorizontal: 12, paddingBottom: 8 }}>{t('practice.preparingFeedback')}</Text> : null}
               {error ? <Text accessibilityRole="alert" style={[styles.error, { paddingHorizontal: 12, paddingBottom: 8 }]}>{error}</Text> : null}
               {conversation && calling ? (
                 <MarkCallBar

@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api";
+import i18n from '@/i18n';
 import type { AgeBand, Difficulty, GenderChoice } from '@/lib/caseGenerator';
 import { Mark, type MarkConversation } from "./mark";
 export type Workflow = {
@@ -25,10 +26,24 @@ export type PracticeReport = {
 };
 export type Attempt = {
   conversation_id: number;
-  status: string;
+  status: 'active' | 'evaluating' | 'evaluation_failed' | 'completed';
   brief: string;
   report: PracticeReport | null;
 };
+
+async function reviewRequest<T>(path: string, options: RequestInit, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await apiRequest<T>(path, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(i18n.t('common.networkError'));
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export const Practice = {
   workflows: () => apiRequest<Workflow[]>("/practice/workflows"),
   scenarios: (workflowId?: number, signal?: AbortSignal) => apiRequest<PracticeScenario[]>(
@@ -66,7 +81,7 @@ export const Practice = {
         include_disabled_workflows: true, scenario_ids: scenarioIds, difficulty,
       }),
     }),
-  attempt: (id: number) => apiRequest<Attempt>(`/practice/${id}`),
+  attempt: (id: number) => reviewRequest<Attempt>(`/practice/${id}`, { headers: { 'Cache-Control': 'no-cache' } }, 15000),
   event: (id: number, event_key: string, args: Record<string, unknown>) =>
     apiRequest<{ kind: string }>(`/practice/${id}/events`, {
       method: "POST",
@@ -74,9 +89,11 @@ export const Practice = {
     }),
   finish: async (id: number, transcript_complete = true) => {
     await Mark.flushTranscripts(id);
-    return apiRequest(`/practice/${id}/finish`, {
+    const result = await reviewRequest<{ status: Attempt['status'] }>(`/practice/${id}/finish`, {
       method: "POST",
       body: JSON.stringify({ transcript_complete }),
-    });
+    }, 180000);
+    if (!result?.status || result.status === 'active') throw new Error(i18n.t('practice.feedbackFailed'));
+    return result.status;
   },
 };
